@@ -42,7 +42,6 @@ export function DemoCallLog() {
 
   const demoSent = params.get("demoSent") ?? "";
   const wantsDemo = params.get("wantsDemo") ?? "";
-  const callAgain = params.get("callAgain") ?? "";
   const createdBy = params.get("by") ?? "";
   const when = params.get("when") ?? "";
   const sort = params.get("sort") ?? "";
@@ -51,7 +50,7 @@ export function DemoCallLog() {
 
   const [search, setSearch] = useState(params.get("q") ?? "");
   const query = useDeferredValue(search.trim());
-  const filtering = Boolean(query || wantsDemo || callAgain || createdBy || when);
+  const filtering = Boolean(query || wantsDemo || createdBy || when);
 
   function change(changes) {
     setParams({ ...changes, page: null });
@@ -59,7 +58,7 @@ export function DemoCallLog() {
 
   function clearFilters() {
     setSearch("");
-    change({ q: null, demoSent: null, wantsDemo: null, callAgain: null, by: null, when: null });
+    change({ q: null, demoSent: null, wantsDemo: null, by: null, when: null });
   }
 
   function goToPage(next) {
@@ -84,7 +83,6 @@ export function DemoCallLog() {
       search: query,
       demoSent,
       wantsDemo,
-      callAgain,
       createdBy: createdBy === "me" ? user?.id : createdBy,
       ...calledRange(when),
       sort,
@@ -109,6 +107,7 @@ export function DemoCallLog() {
     { value: "", label: "All", count: counts?.all },
     { value: "sent", label: "Demo Sent", count: counts?.sent, dot: "bg-status-implementation" },
     { value: "not_sent", label: "Not Sent", count: counts?.not_sent, dot: "bg-status-setup" },
+    { value: "call_again", label: "Busy / Call Again", count: counts?.call_again, dot: "bg-red-500" },
   ];
 
   const columns = isAdmin ? ADMIN_COLUMNS : COLUMNS;
@@ -175,11 +174,6 @@ export function DemoCallLog() {
             <option value="">All responses</option>
             <option value="yes">Wants demo</option>
             <option value="no">Not interested</option>
-          </FilterSelect>
-          <FilterSelect label="Callback" value={callAgain} onChange={(value) => change({ callAgain: value })}>
-            <option value="">All</option>
-            <option value="yes">Call again</option>
-            <option value="no">No callback</option>
           </FilterSelect>
           {isAdmin && (
             <FilterSelect label="Logged by" value={createdBy} onChange={(value) => change({ by: value })}>
@@ -390,9 +384,9 @@ export function DemoStatusBadge({ wantsDemo, demoSent }) {
 
 export function CallAgainBadge() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-status-demo-soft px-2.5 py-0.5 text-xs font-medium text-status-demo-ink">
+    <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2.5 py-0.5 text-xs font-medium text-red-600 dark:text-red-400">
       <PhoneForwarded className="size-3" aria-hidden="true" />
-      Call Again
+      Busy / Call Again
     </span>
   );
 }
