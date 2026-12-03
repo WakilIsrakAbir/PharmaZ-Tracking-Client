@@ -114,11 +114,16 @@ function PharmacyCard({ call }) {
           <Avatar name={displayName} className="size-14 rounded-xl text-base" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <DemoStatusBadge wantsDemo={call.wantsDemo} demoSent={call.demoSent} />
-              {call.callAgain && <CallAgainBadge />}
-              <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                {call.wantsDemo ? "Wants demo" : "Not interested"}
-              </span>
+              {call.callAgain ? (
+                <CallAgainBadge />
+              ) : (
+                <>
+                  <DemoStatusBadge wantsDemo={call.wantsDemo} demoSent={call.demoSent} />
+                  <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                    {call.wantsDemo ? "Wants demo" : "Not interested"}
+                  </span>
+                </>
+              )}
             </div>
             <h2 className="mt-2 text-lg leading-snug font-semibold text-balance">{displayName}</h2>
             {call.personName && (

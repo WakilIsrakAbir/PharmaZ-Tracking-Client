@@ -336,8 +336,7 @@ function DemoCallRow({ call, columns, showLoggedBy, onDelete }) {
       </p>
 
       <div className="col-start-2 row-start-1 flex flex-wrap items-center gap-1.5 md:col-start-auto md:row-start-auto">
-        <DemoStatusBadge wantsDemo={call.wantsDemo} demoSent={call.demoSent} />
-        {call.callAgain && <CallAgainBadge />}
+        {call.callAgain ? <CallAgainBadge /> : <DemoStatusBadge wantsDemo={call.wantsDemo} demoSent={call.demoSent} />}
       </div>
 
       <div className="col-start-2 row-start-2 flex items-center justify-end gap-1 md:col-start-auto md:row-start-auto">

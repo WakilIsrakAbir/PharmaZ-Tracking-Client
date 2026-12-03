@@ -52,13 +52,15 @@ function DemoCallForm({ call }) {
   } = useForm({ defaultValues: startingValues(call) });
 
   const wantsDemo = useWatch({ control, name: "wantsDemo" });
+  const callAgain = useWatch({ control, name: "callAgain" });
+  const demoStatusDisabled = callAgain || wantsDemo === "no";
 
-  // When the client doesn't want a demo, ensure demoSent is turned off.
+  // When callAgain is selected or the client doesn't want a demo, ensure demoSent is turned off.
   useEffect(() => {
-    if (wantsDemo === "no") {
+    if (callAgain || wantsDemo === "no") {
       setValue("demoSent", "no");
     }
-  }, [wantsDemo, setValue]);
+  }, [callAgain, wantsDemo, setValue]);
 
   const backHref = isEditing ? `/demo-calls/${call.id}` : "/demo-calls";
   const loggedBy = isEditing ? call.createdBy : user;
@@ -175,41 +177,56 @@ function DemoCallForm({ call }) {
             </div>
           </FormField>
 
+          {/* Follow-up: if the client is busy, mark Call Again and disable the demo questions below */}
+          <div className="space-y-2 sm:col-span-2">
+            <span className="text-sm font-medium">Follow-up</span>
+            <label className={tileClass}>
+              <input type="checkbox" className="size-4 accent-primary" {...register("callAgain")} />
+              <PhoneForwarded className="size-4 text-status-demo-ink" aria-hidden="true" />
+              <span className="text-sm font-medium">Call again later (client was busy or asked to call back)</span>
+            </label>
+          </div>
+
           {/* Step 1: Ask if the client wants to see a demo */}
-          <fieldset className="space-y-2 sm:col-span-2">
-            <legend className="text-sm font-medium">
-              Does the client want to see a demo?
-            </legend>
+          <fieldset className={cn("space-y-2 sm:col-span-2", callAgain && "opacity-55")} disabled={callAgain}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <legend className="text-sm font-medium">Does the client want to see a demo?</legend>
+              {callAgain && (
+                <span className="text-xs text-muted-foreground">Disabled when Call again is selected</span>
+              )}
+            </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <label className={tileClass}>
-                <input type="radio" value="yes" className="size-4 accent-primary" {...register("wantsDemo")} />
+              <label className={cn(tileClass, callAgain && "pointer-events-none")}>
+                <input type="radio" value="yes" className="size-4 accent-primary" disabled={callAgain} {...register("wantsDemo")} />
                 <CheckCircle2 className="size-4 text-status-implementation-ink" aria-hidden="true" />
                 <span className="text-sm font-medium">Yes, wants a demo</span>
               </label>
-              <label className={tileClass}>
-                <input type="radio" value="no" className="size-4 accent-primary" {...register("wantsDemo")} />
+              <label className={cn(tileClass, callAgain && "pointer-events-none")}>
+                <input type="radio" value="no" className="size-4 accent-primary" disabled={callAgain} {...register("wantsDemo")} />
                 <XCircle className="size-4 text-muted-foreground" aria-hidden="true" />
                 <span className="text-sm font-medium">No, not interested</span>
               </label>
             </div>
           </fieldset>
 
-          {/* Step 2: Demo Sent or Not option (enabled when client wants a demo) */}
-          <fieldset className={cn("space-y-2 sm:col-span-2", wantsDemo === "no" && "opacity-55")} disabled={wantsDemo === "no"}>
+          {/* Step 2: Demo Sent or Not option (enabled when client wants a demo and not Call Again) */}
+          <fieldset className={cn("space-y-2 sm:col-span-2", demoStatusDisabled && "opacity-55")} disabled={demoStatusDisabled}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <legend className="text-sm font-medium">Demo Sent Status</legend>
-              {wantsDemo === "no" && (
-                <span className="text-xs text-muted-foreground">Enabled when client wants a demo</span>
+              {demoStatusDisabled && (
+                <span className="text-xs text-muted-foreground">
+                  {callAgain ? "Disabled when Call again is selected" : "Enabled when client wants a demo"}
+                </span>
               )}
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <label className={cn(tileClass, wantsDemo === "no" && "pointer-events-none")}>
-                <input type="radio" value="yes" className="size-4 accent-primary" disabled={wantsDemo === "no"} {...register("demoSent")} />
+              <label className={cn(tileClass, demoStatusDisabled && "pointer-events-none")}>
+                <input type="radio" value="yes" className="size-4 accent-primary" disabled={demoStatusDisabled} {...register("demoSent")} />
                 <span className="size-2.5 rounded-full bg-status-implementation" aria-hidden="true" />
                 <span className="text-sm font-medium">Demo Sent</span>
               </label>
-              <label className={cn(tileClass, wantsDemo === "no" && "pointer-events-none")}>
-                <input type="radio" value="no" className="size-4 accent-primary" disabled={wantsDemo === "no"} {...register("demoSent")} />
+              <label className={cn(tileClass, demoStatusDisabled && "pointer-events-none")}>
+                <input type="radio" value="no" className="size-4 accent-primary" disabled={demoStatusDisabled} {...register("demoSent")} />
                 <Clock className="size-4 text-status-setup-ink" aria-hidden="true" />
                 <span className="text-sm font-medium">Not Sent Yet</span>
               </label>
@@ -222,15 +239,6 @@ function DemoCallForm({ call }) {
           <FormField id="calledTime" label="Call Time" error={errors.calledTime}>
             <Input id="calledTime" type="time" {...register("calledTime")} />
           </FormField>
-
-          <div className="space-y-2 sm:col-span-2">
-            <span className="text-sm font-medium">Follow-up</span>
-            <label className={tileClass}>
-              <input type="checkbox" className="size-4 accent-primary" {...register("callAgain")} />
-              <PhoneForwarded className="size-4 text-status-demo-ink" aria-hidden="true" />
-              <span className="text-sm font-medium">Call again later (client was busy or asked to call back)</span>
-            </label>
-          </div>
 
           <FormField
             id="notes"
@@ -277,10 +285,11 @@ function startingValues(call) {
   };
 }
 
-function toApiValues({ calledDay, calledTime, wantsDemo, demoSent, ...fields }) {
-  const wants = wantsDemo === "yes";
+function toApiValues({ calledDay, calledTime, wantsDemo, demoSent, callAgain, ...fields }) {
+  const wants = !callAgain && wantsDemo === "yes";
   return {
     ...fields,
+    callAgain: Boolean(callAgain),
     wantsDemo: wants,
     demoSent: wants && demoSent === "yes",
     ...(calledDay ? { calledAt: dhakaDateTime(calledDay, calledTime || "00:00") } : {}),
