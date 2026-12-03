@@ -100,6 +100,10 @@ export function DemoCallLog() {
   const teammates = (team?.data ?? []).filter((person) => person.id !== user?.id && person.role !== "marketing");
 
   useEffect(() => {
+    sessionStorage.setItem("pz-demo-log-query", params.toString());
+  }, [params]);
+
+  useEffect(() => {
     if (meta && meta.pages > 0 && page > meta.pages) setParams({ page: meta.pages > 1 ? meta.pages : null });
   }, [meta, page, setParams]);
 

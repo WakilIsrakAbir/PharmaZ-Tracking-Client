@@ -2,7 +2,7 @@
 
 // One demo call, at /demo-calls/:id: pharmacy info, location, demo interest & sent toggle, Edit & Delete.
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarClock, CheckCircle2, Mail, MapPin, MessageCircle, Pencil, Phone, PhoneForwarded, RotateCcw, SearchX, Trash2, UserRound } from "lucide-react";
@@ -15,8 +15,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useDeleteDemoCall, useDemoCall, useToggleCallAgain, useToggleDemoSent } from "@/lib/api";
 import { formatDate, formatPhone, relativeDay, timeAgo, whatsappNumber } from "@/lib/format";
 
+const subscribe = () => () => {};
+const getSavedDemoLogHref = () => {
+  const savedQuery = sessionStorage.getItem("pz-demo-log-query");
+  return savedQuery ? `/demo-calls?${savedQuery}` : "/demo-calls";
+};
+const getServerDemoLogHref = () => "/demo-calls";
+
 export function DemoCallDetails({ id }) {
   const { data: call, isPending, isError } = useDemoCall(id);
+  const backHref = useSyncExternalStore(subscribe, getSavedDemoLogHref, getServerDemoLogHref);
 
   if (isPending) return <DetailsSkeleton />;
   if (isError || !call) {
@@ -27,7 +35,7 @@ export function DemoCallDetails({ id }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader back={{ href: "/demo-calls", label: "Demo log" }} title={displayName} actions={<PageActions call={call} />} />
+      <PageHeader back={{ href: backHref, label: "Demo log" }} title={displayName} actions={<PageActions call={call} backHref={backHref} />} />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <PharmacyCard call={call} />
         <AboutCard call={call} />
@@ -36,7 +44,7 @@ export function DemoCallDetails({ id }) {
   );
 }
 
-function PageActions({ call }) {
+function PageActions({ call, backHref }) {
   const router = useRouter();
   const toggleSent = useToggleDemoSent();
   const toggleCallAgain = useToggleCallAgain();
@@ -66,8 +74,8 @@ function PageActions({ call }) {
   async function confirmDelete() {
     try {
       await deleteCall.mutateAsync(call.id);
-      toast.success(`${call.pharmacyName} was deleted from the demo log.`);
-      router.push("/demo-calls");
+      toast.success(`${call.pharmacyName || "Demo call"} was deleted from the demo log.`);
+      router.push(backHref);
     } catch (error) {
       toast.error(error.message);
     }
