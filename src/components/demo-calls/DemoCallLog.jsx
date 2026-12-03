@@ -31,6 +31,7 @@ const WHEN = [
   { value: "today", label: "Today" },
   { value: "week", label: "Last 7 days" },
   { value: "month", label: "Last 30 days" },
+  { value: "custom", label: "Custom range" },
 ];
 
 export function DemoCallLog() {
@@ -44,13 +45,15 @@ export function DemoCallLog() {
   const wantsDemo = params.get("wantsDemo") ?? "";
   const createdBy = params.get("by") ?? "";
   const when = params.get("when") ?? "";
+  const from = params.get("from") ?? "";
+  const to = params.get("to") ?? "";
   const sort = params.get("sort") ?? "";
   const page = Math.max(1, Number(params.get("page")) || 1);
   const { rowsRef, fit, auto, limit } = usePageSize(params);
 
   const [search, setSearch] = useState(params.get("q") ?? "");
   const query = useDeferredValue(search.trim());
-  const filtering = Boolean(query || wantsDemo || createdBy || when);
+  const filtering = Boolean(query || wantsDemo || createdBy || when || from || to);
 
   function change(changes) {
     setParams({ ...changes, page: null });
@@ -58,7 +61,7 @@ export function DemoCallLog() {
 
   function clearFilters() {
     setSearch("");
-    change({ q: null, demoSent: null, wantsDemo: null, by: null, when: null });
+    change({ q: null, demoSent: null, wantsDemo: null, by: null, when: null, from: null, to: null });
   }
 
   function goToPage(next) {
@@ -84,7 +87,7 @@ export function DemoCallLog() {
       demoSent,
       wantsDemo,
       createdBy: createdBy === "me" ? user?.id : createdBy,
-      ...calledRange(when),
+      ...calledRange(when, from, to),
       sort,
       page,
       limit,
@@ -195,13 +198,50 @@ export function DemoCallLog() {
               )}
             </FilterSelect>
           )}
-          <FilterSelect label="Called" value={when} onChange={(value) => change({ when: value })}>
+          <FilterSelect
+            label="Called"
+            value={when}
+            onChange={(value) => change(value === "custom" ? { when: "custom" } : { when: value, from: null, to: null })}
+          >
             {WHEN.map((choice) => (
               <option key={choice.value} value={choice.value}>
                 {choice.label}
               </option>
             ))}
           </FilterSelect>
+          {when === "custom" && (
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                From
+                <input
+                  type="date"
+                  value={from}
+                  max={to || dayKey(new Date())}
+                  onChange={(event) => change({ from: event.target.value || null })}
+                  aria-label="From date"
+                  className={cn(
+                    "h-8 rounded-full border bg-background px-3 text-sm text-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                    from && "border-primary bg-secondary text-secondary-foreground",
+                  )}
+                />
+              </label>
+              <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                To
+                <input
+                  type="date"
+                  value={to}
+                  min={from || undefined}
+                  max={dayKey(new Date())}
+                  onChange={(event) => change({ to: event.target.value || null })}
+                  aria-label="To date"
+                  className={cn(
+                    "h-8 rounded-full border bg-background px-3 text-sm text-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                    to && "border-primary bg-secondary text-secondary-foreground",
+                  )}
+                />
+              </label>
+            </div>
+          )}
           <FilterSelect label="Sort" value={sort} onChange={(value) => change({ sort: value })} neutral className="sm:ml-auto">
             {SORTS.map((choice) => (
               <option key={choice.value} value={choice.value}>
@@ -406,7 +446,13 @@ function FilterSelect({ label, value, onChange, neutral = false, className, chil
   );
 }
 
-function calledRange(when) {
+function calledRange(when, from, to) {
+  if (when === "custom") {
+    return {
+      ...(from && { from }),
+      ...(to && { to }),
+    };
+  }
   const today = dayKey(new Date());
   if (when === "today") return { from: today, to: today };
   const noon = new Date(dhakaDateTime(today, "12:00"));
