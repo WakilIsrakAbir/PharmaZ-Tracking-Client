@@ -115,6 +115,7 @@ export function DemoCallLog() {
     { value: "sent", label: "Demo Sent", count: counts?.sent, dot: "bg-status-implementation" },
     { value: "not_sent", label: "Not Sent", count: counts?.not_sent, dot: "bg-status-setup" },
     { value: "call_again", label: "Busy / Call Again", count: counts?.call_again, dot: "bg-red-500" },
+    { value: "not_interested", label: "Not Interested", count: counts?.not_interested, dot: "bg-muted-foreground/50" },
   ];
 
   const columns = isAdmin ? ADMIN_COLUMNS : COLUMNS;
