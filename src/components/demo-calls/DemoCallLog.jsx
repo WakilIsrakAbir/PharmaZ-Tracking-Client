@@ -297,17 +297,17 @@ function DemoCallRow({ call, columns, showLoggedBy, onDelete }) {
   return (
     <li className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3 transition-colors hover:bg-muted/40", columns)}>
       <Link href={`/demo-calls/${call.id}`} className="flex min-w-0 items-center gap-3 outline-none focus-visible:underline">
-        <Avatar name={call.pharmacyName} className="size-10 shrink-0" />
+        <Avatar name={call.pharmacyName || "Pharmacy"} className="size-10 shrink-0" />
         <div className="min-w-0">
-          <p className="truncate font-semibold">{call.pharmacyName}</p>
-          <p className="truncate text-sm text-muted-foreground tabular-nums">{formatPhone(call.phone)}</p>
+          <p className="truncate font-semibold">{call.pharmacyName || "Unnamed Pharmacy"}</p>
+          <p className="truncate text-sm text-muted-foreground tabular-nums">{call.phone ? formatPhone(call.phone) : "No phone"}</p>
         </div>
       </Link>
 
       <Link href={`/demo-calls/${call.id}`} className="col-span-2 row-start-2 min-w-0 outline-none md:col-span-1 md:row-start-auto">
         <p className="flex items-center gap-1.5 truncate text-sm font-medium">
           <MapPin className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="truncate">{call.location}</span>
+          <span className="truncate">{call.location || "—"}</span>
         </p>
         {call.notes && <p className="truncate text-xs text-muted-foreground">{call.notes}</p>}
       </Link>

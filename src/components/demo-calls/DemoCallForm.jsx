@@ -72,7 +72,7 @@ function DemoCallForm({ call }) {
         router.push(`/demo-calls/${saved.id}`);
         return;
       }
-      toast.success(`${saved.pharmacyName} added to the demo log.`);
+      toast.success(`${saved.pharmacyName || "Demo call"} added to the demo log.`);
       reset(startingValues());
       router.push("/demo-calls");
     } catch (error) {
@@ -84,11 +84,11 @@ function DemoCallForm({ call }) {
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="mx-auto max-w-3xl space-y-6">
       <PageHeader
         back={{ href: backHref, label: isEditing ? "Back to demo call" : "Demo log" }}
-        title={isEditing ? `Edit: ${call.pharmacyName}` : "New demo call"}
+        title={isEditing ? `Edit: ${call.pharmacyName || "Demo call"}` : "New demo call"}
         description={
           isEditing
             ? "Update the pharmacy details or demo status below, then save."
-            : "Call a pharmacy, ask if they want a demo, and track whether it was sent. Fields with * are required."
+            : "Call a pharmacy, ask if they want a demo, and track whether it was sent."
         }
       />
 
@@ -104,7 +104,7 @@ function DemoCallForm({ call }) {
         </div>
 
         <div className="grid grid-cols-1 gap-x-8 gap-y-5 p-5 sm:grid-cols-2 sm:p-6">
-          <FormField id="pharmacyName" label={<Required>Pharmacy Name</Required>} error={errors.pharmacyName}>
+          <FormField id="pharmacyName" label="Pharmacy Name" error={errors.pharmacyName}>
             <div className="relative">
               <Pill className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input
@@ -112,28 +112,28 @@ function DemoCallForm({ call }) {
                 autoFocus
                 className="pl-9"
                 {...fieldProps("pharmacyName", errors.pharmacyName)}
-                {...register("pharmacyName", { required: "Please enter the pharmacy name." })}
+                {...register("pharmacyName")}
               />
             </div>
           </FormField>
 
-          <FormField id="phone" label={<Required>Phone Number</Required>} error={errors.phone} hint="e.g. 01711-234567">
+          <FormField id="phone" label="Phone Number" error={errors.phone}>
             <div className="relative">
               <Phone className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input
                 type="tel"
                 inputMode="tel"
-                placeholder="01711-234567"
+                placeholder="e.g. 01711-234567"
                 className="pl-9"
                 {...fieldProps("phone", errors.phone)}
-                {...register("phone", { required: "Please enter their phone number." })}
+                {...register("phone")}
               />
             </div>
           </FormField>
 
           <FormField
             id="location"
-            label={<Required>Location</Required>}
+            label="Location"
             error={errors.location}
             hint="Area, road, or district — e.g. Dhanmondi 27, Dhaka"
             className="sm:col-span-2"
@@ -144,7 +144,7 @@ function DemoCallForm({ call }) {
                 placeholder="Enter pharmacy address or area"
                 className="pl-9"
                 {...fieldProps("location", errors.location)}
-                {...register("location", { required: "Please enter the pharmacy location." })}
+                {...register("location")}
               />
             </div>
           </FormField>
@@ -152,7 +152,7 @@ function DemoCallForm({ call }) {
           {/* Step 1: Ask if the client wants to see a demo */}
           <fieldset className="space-y-2 sm:col-span-2">
             <legend className="text-sm font-medium">
-              Does the client want to see a demo? <span className="text-destructive">*</span>
+              Does the client want to see a demo?
             </legend>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <label className={tileClass}>
@@ -190,11 +190,11 @@ function DemoCallForm({ call }) {
             </div>
           </fieldset>
 
-          <FormField id="calledDay" label={<Required>Call Date</Required>} error={errors.calledDay}>
-            <Input id="calledDay" type="date" max={latestDay} {...register("calledDay", { required: "Please pick the day of the call." })} />
+          <FormField id="calledDay" label="Call Date" error={errors.calledDay}>
+            <Input id="calledDay" type="date" max={latestDay} {...register("calledDay")} />
           </FormField>
-          <FormField id="calledTime" label={<Required>Call Time</Required>} error={errors.calledTime}>
-            <Input id="calledTime" type="time" {...register("calledTime", { required: "Please pick the time of the call." })} />
+          <FormField id="calledTime" label="Call Time" error={errors.calledTime}>
+            <Input id="calledTime" type="time" {...register("calledTime")} />
           </FormField>
 
           <FormField
@@ -225,19 +225,11 @@ function DemoCallForm({ call }) {
 const tileClass =
   "flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50 has-checked:border-primary has-checked:bg-secondary has-focus-visible:ring-3 has-focus-visible:ring-ring/50";
 
-function Required({ children }) {
-  return (
-    <>
-      {children} <span className="text-destructive">*</span>
-    </>
-  );
-}
-
 function startingValues(call) {
   const now = new Date();
   return {
     pharmacyName: call?.pharmacyName ?? "",
-    phone: call ? formatPhone(call.phone) : "",
+    phone: call?.phone ? formatPhone(call.phone) : "",
     location: call?.location ?? "",
     wantsDemo: call ? (call.wantsDemo ? "yes" : "no") : "yes",
     demoSent: call ? (call.demoSent ? "yes" : "no") : "no",
@@ -253,7 +245,7 @@ function toApiValues({ calledDay, calledTime, wantsDemo, demoSent, ...fields }) 
     ...fields,
     wantsDemo: wants,
     demoSent: wants && demoSent === "yes",
-    calledAt: dhakaDateTime(calledDay, calledTime || "00:00"),
+    ...(calledDay ? { calledAt: dhakaDateTime(calledDay, calledTime || "00:00") } : {}),
   };
 }
 

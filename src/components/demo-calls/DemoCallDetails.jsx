@@ -23,9 +23,11 @@ export function DemoCallDetails({ id }) {
     return <EmptyState icon={SearchX} title="We couldn't find this demo call" description="It may have been deleted, or the link is wrong." />;
   }
 
+  const displayName = call.pharmacyName || "Unnamed Pharmacy";
+
   return (
     <div className="space-y-6">
-      <PageHeader back={{ href: "/demo-calls", label: "Demo log" }} title={call.pharmacyName} actions={<PageActions call={call} />} />
+      <PageHeader back={{ href: "/demo-calls", label: "Demo log" }} title={displayName} actions={<PageActions call={call} />} />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <PharmacyCard call={call} />
         <AboutCard call={call} />
@@ -89,11 +91,12 @@ function PageActions({ call }) {
 }
 
 function PharmacyCard({ call }) {
+  const displayName = call.pharmacyName || "Unnamed Pharmacy";
   return (
     <section aria-label="Pharmacy details" className="divide-y overflow-hidden rounded-xl border bg-card">
       <div className="p-4 sm:p-5">
         <div className="flex items-start gap-4">
-          <Avatar name={call.pharmacyName} className="size-14 rounded-xl text-base" />
+          <Avatar name={displayName} className="size-14 rounded-xl text-base" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
               <DemoStatusBadge wantsDemo={call.wantsDemo} demoSent={call.demoSent} />
@@ -101,29 +104,31 @@ function PharmacyCard({ call }) {
                 {call.wantsDemo ? "Wants demo" : "Not interested"}
               </span>
             </div>
-            <h2 className="mt-2 text-lg leading-snug font-semibold text-balance">{call.pharmacyName}</h2>
-            <p className="text-sm text-muted-foreground tabular-nums">{formatPhone(call.phone)}</p>
+            <h2 className="mt-2 text-lg leading-snug font-semibold text-balance">{displayName}</h2>
+            <p className="text-sm text-muted-foreground tabular-nums">{call.phone ? formatPhone(call.phone) : "No phone number"}</p>
           </div>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <Button variant="outline" size="sm" asChild>
-            <a href={`tel:${call.phone}`}>
-              <Phone /> Call
-            </a>
-          </Button>
-          <Button variant="outline" size="sm" asChild>
-            <a href={`https://wa.me/${whatsappNumber(call.phone)}`} target="_blank" rel="noreferrer">
-              <MessageCircle /> WhatsApp
-            </a>
-          </Button>
-        </div>
+        {call.phone && (
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <a href={`tel:${call.phone}`}>
+                <Phone /> Call
+              </a>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <a href={`https://wa.me/${whatsappNumber(call.phone)}`} target="_blank" rel="noreferrer">
+                <MessageCircle /> WhatsApp
+              </a>
+            </Button>
+          </div>
+        )}
       </div>
 
       <div className="p-4 sm:p-5">
         <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Location</h3>
         <p className="mt-1.5 flex items-center gap-2 font-medium">
           <MapPin className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          {call.location}
+          {call.location || <span className="text-muted-foreground">No location provided.</span>}
         </p>
       </div>
 
