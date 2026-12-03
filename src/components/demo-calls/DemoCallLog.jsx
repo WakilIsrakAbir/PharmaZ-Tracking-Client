@@ -164,13 +164,14 @@ export function DemoCallLog() {
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input
               type="search"
+              inputMode="tel"
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);
                 change({ q: event.target.value.trim() });
               }}
-              placeholder="Search pharmacy, person, phone, email, location"
-              aria-label="Search the demo log"
+              placeholder="Search by phone number"
+              aria-label="Search by phone number"
               className="pl-9"
             />
           </div>
