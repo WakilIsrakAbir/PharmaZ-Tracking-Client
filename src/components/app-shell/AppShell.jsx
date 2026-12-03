@@ -9,7 +9,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronsUpDown, Headset, LayoutDashboard, LogOut, Menu as MenuIcon, PhoneIncoming, Pill, Stethoscope, UserRound, Users } from "lucide-react";
+import { ChevronsUpDown, ClipboardList, Headset, LayoutDashboard, LogOut, Menu as MenuIcon, PhoneIncoming, PhoneOutgoing, Pill, Stethoscope, UserRound, Users } from "lucide-react";
 
 import { toggleSidebar, useSidebarCollapsed } from "@/components/app-shell/useSidebar";
 import { UserContext, useUser } from "@/components/app-shell/useUser";
@@ -38,6 +38,8 @@ const MENU = [
   { href: "/pharmacies", label: "Pharmacies", icon: Pill, roles: ONBOARDING_ROLES },
   { href: "/support-calls/new", label: "Log a call", icon: PhoneIncoming, roles: SUPPORT_ROLES },
   { href: "/support-calls", label: "Call log", icon: Headset, roles: SUPPORT_ROLES },
+  { href: "/demo-calls/new", label: "Demo call", icon: PhoneOutgoing, roles: SUPPORT_ROLES },
+  { href: "/demo-calls", label: "Demo log", icon: ClipboardList, roles: SUPPORT_ROLES },
   { href: "/team", label: "Team", icon: Users, roles: ["admin"] },
 ];
 

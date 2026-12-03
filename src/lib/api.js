@@ -209,6 +209,47 @@ export const useChangeCallStatus = () => useSupportCallMutation(({ id, status })
 export const useDeleteSupportCall = () => useSupportCallMutation((id) => api(`/support-calls/${id}`, { method: "DELETE" }));
 
 // ---------------------------------------------------------------------------
+// Demo calls & tracker (the support team and admins)
+// ---------------------------------------------------------------------------
+
+// One page of the demo log → { data: calls, meta: { counts: { all, sent, not_sent }, page, limit, total, pages } }.
+export function useDemoCalls(params = {}, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: ["demo-calls", params],
+    queryFn: () => api(`/demo-calls?${queryString(params)}`),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+export function useDemoCall(id) {
+  return useQuery({
+    queryKey: ["demo-call", id],
+    queryFn: async () => (await api(`/demo-calls/${id}`)).data,
+    enabled: Boolean(id),
+  });
+}
+
+function useDemoCallMutation(request) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input) => (await request(input))?.data ?? null,
+    onSuccess: (call) => {
+      if (call) queryClient.setQueryData(["demo-call", call.id], call);
+      queryClient.invalidateQueries({ queryKey: ["demo-calls"] });
+    },
+  });
+}
+
+export const useSaveDemoCall = () =>
+  useDemoCallMutation(({ id, values }) => api(id ? `/demo-calls/${id}` : "/demo-calls", { method: id ? "PUT" : "POST", body: values }));
+
+export const useToggleDemoSent = () =>
+  useDemoCallMutation(({ id, demoSent }) => api(`/demo-calls/${id}/demo-sent`, { method: "PATCH", body: { demoSent } }));
+
+export const useDeleteDemoCall = () => useDemoCallMutation((id) => api(`/demo-calls/${id}`, { method: "DELETE" }));
+
+// ---------------------------------------------------------------------------
 // Team accounts (admin)
 // ---------------------------------------------------------------------------
 
