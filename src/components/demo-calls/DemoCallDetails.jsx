@@ -5,7 +5,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, CheckCircle2, MapPin, MessageCircle, Pencil, Phone, RotateCcw, SearchX, Trash2, UserRound } from "lucide-react";
+import { CalendarClock, CheckCircle2, Mail, MapPin, MessageCircle, Pencil, Phone, RotateCcw, SearchX, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { DemoStatusBadge } from "@/components/demo-calls/DemoCallLog";
@@ -105,7 +105,21 @@ function PharmacyCard({ call }) {
               </span>
             </div>
             <h2 className="mt-2 text-lg leading-snug font-semibold text-balance">{displayName}</h2>
+            {call.personName && (
+              <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
+                <UserRound className="size-3.5 shrink-0" aria-hidden="true" />
+                {call.personName}
+              </p>
+            )}
             <p className="text-sm text-muted-foreground tabular-nums">{call.phone ? formatPhone(call.phone) : "No phone number"}</p>
+            {call.email && (
+              <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
+                <Mail className="size-3.5 shrink-0" aria-hidden="true" />
+                <a href={`mailto:${call.email}`} className="hover:underline">
+                  {call.email}
+                </a>
+              </p>
+            )}
           </div>
         </div>
         {call.phone && (

@@ -9,7 +9,7 @@ import Link from "next/link";
 import { io } from "next/cache";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
-import { CheckCircle2, Clock, LoaderCircle, MapPin, Phone, Pill, SearchX, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, LoaderCircle, Mail, MapPin, Phone, Pill, SearchX, UserRound, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { useUser } from "@/components/app-shell/useUser";
@@ -117,6 +117,18 @@ function DemoCallForm({ call }) {
             </div>
           </FormField>
 
+          <FormField id="personName" label="Pharmacy Person Name" error={errors.personName}>
+            <div className="relative">
+              <UserRound className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input
+                placeholder="e.g. Md. Karim"
+                className="pl-9"
+                {...fieldProps("personName", errors.personName)}
+                {...register("personName")}
+              />
+            </div>
+          </FormField>
+
           <FormField id="phone" label="Phone Number" error={errors.phone}>
             <div className="relative">
               <Phone className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -127,6 +139,20 @@ function DemoCallForm({ call }) {
                 className="pl-9"
                 {...fieldProps("phone", errors.phone)}
                 {...register("phone")}
+              />
+            </div>
+          </FormField>
+
+          <FormField id="email" label="Email" error={errors.email}>
+            <div className="relative">
+              <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input
+                type="email"
+                inputMode="email"
+                placeholder="e.g. pharmacy@example.com"
+                className="pl-9"
+                {...fieldProps("email", errors.email)}
+                {...register("email")}
               />
             </div>
           </FormField>
@@ -229,7 +255,9 @@ function startingValues(call) {
   const now = new Date();
   return {
     pharmacyName: call?.pharmacyName ?? "",
+    personName: call?.personName ?? "",
     phone: call?.phone ? formatPhone(call.phone) : "",
+    email: call?.email ?? "",
     location: call?.location ?? "",
     wantsDemo: call ? (call.wantsDemo ? "yes" : "no") : "yes",
     demoSent: call ? (call.demoSent ? "yes" : "no") : "no",

@@ -160,7 +160,7 @@ export function DemoCallLog() {
                 setSearch(event.target.value);
                 change({ q: event.target.value.trim() });
               }}
-              placeholder="Search pharmacy, phone, location"
+              placeholder="Search pharmacy, person, phone, email, location"
               aria-label="Search the demo log"
               className="pl-9"
             />
@@ -300,7 +300,11 @@ function DemoCallRow({ call, columns, showLoggedBy, onDelete }) {
         <Avatar name={call.pharmacyName || "Pharmacy"} className="size-10 shrink-0" />
         <div className="min-w-0">
           <p className="truncate font-semibold">{call.pharmacyName || "Unnamed Pharmacy"}</p>
-          <p className="truncate text-sm text-muted-foreground tabular-nums">{call.phone ? formatPhone(call.phone) : "No phone"}</p>
+          {call.personName && <p className="truncate text-xs text-muted-foreground">{call.personName}</p>}
+          <p className="truncate text-sm text-muted-foreground tabular-nums">
+            {call.phone ? formatPhone(call.phone) : "No phone"}
+            {call.email && <span className="text-xs"> · {call.email}</span>}
+          </p>
         </div>
       </Link>
 
