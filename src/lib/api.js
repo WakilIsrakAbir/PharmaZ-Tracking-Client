@@ -247,6 +247,9 @@ export const useSaveDemoCall = () =>
 export const useToggleDemoSent = () =>
   useDemoCallMutation(({ id, demoSent }) => api(`/demo-calls/${id}/demo-sent`, { method: "PATCH", body: { demoSent } }));
 
+export const useToggleCallAgain = () =>
+  useDemoCallMutation(({ id, callAgain }) => api(`/demo-calls/${id}/call-again`, { method: "PATCH", body: { callAgain } }));
+
 export const useDeleteDemoCall = () => useDemoCallMutation((id) => api(`/demo-calls/${id}`, { method: "DELETE" }));
 
 // ---------------------------------------------------------------------------

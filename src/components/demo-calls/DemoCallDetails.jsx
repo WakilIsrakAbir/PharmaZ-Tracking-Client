@@ -5,14 +5,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, CheckCircle2, Mail, MapPin, MessageCircle, Pencil, Phone, RotateCcw, SearchX, Trash2, UserRound } from "lucide-react";
+import { CalendarClock, CheckCircle2, Mail, MapPin, MessageCircle, Pencil, Phone, PhoneForwarded, RotateCcw, SearchX, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 
-import { DemoStatusBadge } from "@/components/demo-calls/DemoCallLog";
+import { CallAgainBadge, DemoStatusBadge } from "@/components/demo-calls/DemoCallLog";
 import { Avatar, ConfirmDialog, EmptyState, PageHeader } from "@/components/shared/common";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useDeleteDemoCall, useDemoCall, useToggleDemoSent } from "@/lib/api";
+import { useDeleteDemoCall, useDemoCall, useToggleCallAgain, useToggleDemoSent } from "@/lib/api";
 import { formatDate, formatPhone, relativeDay, timeAgo, whatsappNumber } from "@/lib/format";
 
 export function DemoCallDetails({ id }) {
@@ -39,6 +39,7 @@ export function DemoCallDetails({ id }) {
 function PageActions({ call }) {
   const router = useRouter();
   const toggleSent = useToggleDemoSent();
+  const toggleCallAgain = useToggleCallAgain();
   const deleteCall = useDeleteDemoCall();
   const [confirming, setConfirming] = useState(false);
 
@@ -46,7 +47,17 @@ function PageActions({ call }) {
     try {
       const next = !call.demoSent;
       await toggleSent.mutateAsync({ id: call.id, demoSent: next });
-      toast.success(next ? `Marked demo sent to ${call.pharmacyName}.` : `Marked demo not sent for ${call.pharmacyName}.`);
+      toast.success(next ? `Marked demo sent to ${call.pharmacyName || "pharmacy"}.` : `Marked demo not sent for ${call.pharmacyName || "pharmacy"}.`);
+    } catch (error) {
+      toast.error(error.message);
+    }
+  }
+
+  async function onToggleCallAgain() {
+    try {
+      const next = !call.callAgain;
+      await toggleCallAgain.mutateAsync({ id: call.id, callAgain: next });
+      toast.success(next ? "Marked for callback (Call Again)." : "Callback cleared.");
     } catch (error) {
       toast.error(error.message);
     }
@@ -67,6 +78,10 @@ function PageActions({ call }) {
       <Button variant={call.demoSent ? "outline" : "default"} onClick={onToggleDemoSent} disabled={toggleSent.isPending}>
         {call.demoSent ? <RotateCcw /> : <CheckCircle2 />}
         {call.demoSent ? "Mark not sent" : "Mark demo sent"}
+      </Button>
+      <Button variant="outline" onClick={onToggleCallAgain} disabled={toggleCallAgain.isPending}>
+        <PhoneForwarded />
+        {call.callAgain ? "Clear callback" : "Call again"}
       </Button>
       <Button variant="outline" asChild>
         <Link href={`/demo-calls/${call.id}/edit`}>
@@ -100,6 +115,7 @@ function PharmacyCard({ call }) {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
               <DemoStatusBadge wantsDemo={call.wantsDemo} demoSent={call.demoSent} />
+              {call.callAgain && <CallAgainBadge />}
               <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
                 {call.wantsDemo ? "Wants demo" : "Not interested"}
               </span>

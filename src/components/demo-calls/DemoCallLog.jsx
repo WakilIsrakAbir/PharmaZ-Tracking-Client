@@ -5,7 +5,7 @@
 import { useDeferredValue, useEffect, useState } from "react";
 import Link from "next/link";
 import { addDays } from "date-fns";
-import { CheckCircle2, ChevronRight, ClipboardList, Clock, FilterX, MapPin, Pencil, PhoneOutgoing, Search, Trash2, TriangleAlert, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronRight, ClipboardList, Clock, FilterX, MapPin, Pencil, PhoneForwarded, PhoneOutgoing, Search, Trash2, TriangleAlert, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { useUser } from "@/components/app-shell/useUser";
@@ -42,6 +42,7 @@ export function DemoCallLog() {
 
   const demoSent = params.get("demoSent") ?? "";
   const wantsDemo = params.get("wantsDemo") ?? "";
+  const callAgain = params.get("callAgain") ?? "";
   const createdBy = params.get("by") ?? "";
   const when = params.get("when") ?? "";
   const sort = params.get("sort") ?? "";
@@ -50,7 +51,7 @@ export function DemoCallLog() {
 
   const [search, setSearch] = useState(params.get("q") ?? "");
   const query = useDeferredValue(search.trim());
-  const filtering = Boolean(query || wantsDemo || createdBy || when);
+  const filtering = Boolean(query || wantsDemo || callAgain || createdBy || when);
 
   function change(changes) {
     setParams({ ...changes, page: null });
@@ -58,7 +59,7 @@ export function DemoCallLog() {
 
   function clearFilters() {
     setSearch("");
-    change({ q: null, demoSent: null, wantsDemo: null, by: null, when: null });
+    change({ q: null, demoSent: null, wantsDemo: null, callAgain: null, by: null, when: null });
   }
 
   function goToPage(next) {
@@ -83,6 +84,7 @@ export function DemoCallLog() {
       search: query,
       demoSent,
       wantsDemo,
+      callAgain,
       createdBy: createdBy === "me" ? user?.id : createdBy,
       ...calledRange(when),
       sort,
@@ -173,6 +175,11 @@ export function DemoCallLog() {
             <option value="">All responses</option>
             <option value="yes">Wants demo</option>
             <option value="no">Not interested</option>
+          </FilterSelect>
+          <FilterSelect label="Callback" value={callAgain} onChange={(value) => change({ callAgain: value })}>
+            <option value="">All</option>
+            <option value="yes">Call again</option>
+            <option value="no">No callback</option>
           </FilterSelect>
           {isAdmin && (
             <FilterSelect label="Logged by" value={createdBy} onChange={(value) => change({ by: value })}>
@@ -328,8 +335,9 @@ function DemoCallRow({ call, columns, showLoggedBy, onDelete }) {
         <span className="text-muted-foreground"> · {formatDate(call.calledAt, "h:mm a")}</span>
       </p>
 
-      <div className="col-start-2 row-start-1 md:col-start-auto md:row-start-auto">
+      <div className="col-start-2 row-start-1 flex flex-wrap items-center gap-1.5 md:col-start-auto md:row-start-auto">
         <DemoStatusBadge wantsDemo={call.wantsDemo} demoSent={call.demoSent} />
+        {call.callAgain && <CallAgainBadge />}
       </div>
 
       <div className="col-start-2 row-start-2 flex items-center justify-end gap-1 md:col-start-auto md:row-start-auto">
@@ -377,6 +385,15 @@ export function DemoStatusBadge({ wantsDemo, demoSent }) {
     <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
       <XCircle className="size-3.5" aria-hidden="true" />
       No Demo
+    </span>
+  );
+}
+
+export function CallAgainBadge() {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-status-demo-soft px-2.5 py-0.5 text-xs font-medium text-status-demo-ink">
+      <PhoneForwarded className="size-3" aria-hidden="true" />
+      Call Again
     </span>
   );
 }

@@ -9,7 +9,7 @@ import Link from "next/link";
 import { io } from "next/cache";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
-import { CheckCircle2, Clock, LoaderCircle, Mail, MapPin, Phone, Pill, SearchX, UserRound, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, LoaderCircle, Mail, MapPin, Phone, PhoneForwarded, Pill, SearchX, UserRound, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { useUser } from "@/components/app-shell/useUser";
@@ -223,6 +223,15 @@ function DemoCallForm({ call }) {
             <Input id="calledTime" type="time" {...register("calledTime")} />
           </FormField>
 
+          <div className="space-y-2 sm:col-span-2">
+            <span className="text-sm font-medium">Follow-up</span>
+            <label className={tileClass}>
+              <input type="checkbox" className="size-4 accent-primary" {...register("callAgain")} />
+              <PhoneForwarded className="size-4 text-status-demo-ink" aria-hidden="true" />
+              <span className="text-sm font-medium">Call again later (client was busy or asked to call back)</span>
+            </label>
+          </div>
+
           <FormField
             id="notes"
             label="Notes"
@@ -261,6 +270,7 @@ function startingValues(call) {
     location: call?.location ?? "",
     wantsDemo: call ? (call.wantsDemo ? "yes" : "no") : "yes",
     demoSent: call ? (call.demoSent ? "yes" : "no") : "no",
+    callAgain: Boolean(call?.callAgain),
     notes: call?.notes ?? "",
     calledDay: toDateInput(call ? call.calledAt : now),
     calledTime: toTimeInput(call ? call.calledAt : now),
