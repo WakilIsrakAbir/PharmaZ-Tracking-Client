@@ -114,7 +114,7 @@ export function DemoCallLog() {
     { value: "", label: "All", count: counts?.all },
     { value: "sent", label: "Demo Sent", count: counts?.sent, dot: "bg-status-implementation" },
     { value: "not_sent", label: "Not Sent", count: counts?.not_sent, dot: "bg-status-setup" },
-    { value: "call_again", label: "Busy / Call Again", count: counts?.call_again, dot: "bg-red-500" },
+    { value: "call_again", label: "Busy", count: counts?.call_again, dot: "bg-red-500" },
     { value: "not_interested", label: "Not Interested", count: counts?.not_interested, dot: "bg-muted-foreground/50" },
   ];
 
@@ -431,7 +431,7 @@ export function CallAgainBadge() {
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2.5 py-0.5 text-xs font-medium text-red-600 dark:text-red-400">
       <PhoneForwarded className="size-3" aria-hidden="true" />
-      Busy / Call Again
+      Busy
     </span>
   );
 }
