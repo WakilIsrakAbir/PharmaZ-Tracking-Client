@@ -138,7 +138,7 @@ function CallForm({ call }) {
           <FormField id="callerName" label="Name" error={errors.callerName}>
             <Input placeholder="e.g. Rahman Pharmacy, or Dr. Tanvir Ahmed" {...fieldProps("callerName", errors.callerName)} {...register("callerName")} />
           </FormField>
-          <FormField id="phone" label="Phone" error={errors.phone} hint="e.g. 01711-234567">
+          <FormField id="phone" label="Phone" error={errors.phone}>
             <Input type="tel" inputMode="tel" placeholder="01711-234567" {...fieldProps("phone", errors.phone)} {...register("phone")} />
           </FormField>
 

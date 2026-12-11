@@ -11,7 +11,7 @@ import { CalendarClock, CircleCheck, Link2, MessageCircle, Pencil, Phone, Rotate
 import { toast } from "sonner";
 
 import { useUser } from "@/components/app-shell/useUser";
-import { Avatar, CallSourceTag, CallStatusBadge, ConfirmDialog, EmptyState, PageHeader, TypeBadge } from "@/components/shared/common";
+import { Avatar, CallStatusBadge, ConfirmDialog, EmptyState, PageHeader, TypeBadge } from "@/components/shared/common";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useChangeCallStatus, useDeleteSupportCall, useSupportCall } from "@/lib/api";
@@ -112,7 +112,6 @@ function ProblemCard({ call }) {
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
               <TypeBadge type={call.callerType} />
               <CallStatusBadge status={call.status} />
-              <CallSourceTag call={call} className="py-0.5 text-[11px]" />
             </div>
             <h2 className="mt-2 text-lg leading-snug font-semibold text-balance">{callerOf(call)}</h2>
             <p className="text-sm text-muted-foreground tabular-nums">{call.phone ? formatPhone(call.phone) : "No phone number"}</p>
@@ -154,7 +153,7 @@ function AboutCard({ call }) {
   const type = TYPES[call.callerType];
   return (
     <section aria-label="About this call" className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
-      <Row icon={CalendarClock} label={call.source === "visit" ? "Visit" : "Called"}>
+      <Row icon={CalendarClock} label="Called">
         {relativeDay(call.calledAt, new Date())}, {formatDate(call.calledAt, "d MMM yyyy")} · <span className="tabular-nums">{formatTimeRange(call.calledAt, call.endedAt)}</span>
         {call.endedAt && <span className="font-normal text-muted-foreground"> ({formatDuration(call.calledAt, call.endedAt)})</span>}
       </Row>
@@ -193,7 +192,7 @@ function AboutCard({ call }) {
         </Row>
       )}
       <p className="border-t pt-3 text-xs text-muted-foreground">
-        {call.source === "visit" ? "Written by a Support update after a visit. " : ""}Last changed {timeAgo(call.updatedAt)}.
+        Last changed {timeAgo(call.updatedAt)}.
       </p>
     </section>
   );

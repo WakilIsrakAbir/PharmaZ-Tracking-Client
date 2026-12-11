@@ -11,7 +11,7 @@ import { addDays } from "date-fns";
 import { ChevronRight, FilterX, Headset, PhoneIncoming, Search, TriangleAlert } from "lucide-react";
 
 import { useUser } from "@/components/app-shell/useUser";
-import { Avatar, CallSourceTag, CallStatusBadge, EmptyState, PageHeader, Pagination, Select, TypeIcon } from "@/components/shared/common";
+import { Avatar, CallStatusBadge, EmptyState, PageHeader, Pagination, Select, TypeIcon } from "@/components/shared/common";
 import { usePageSize } from "@/components/shared/usePageSize";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -302,7 +302,6 @@ function CallRow({ call, columns, showLoggedBy }) {
         <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:row-start-auto">
           <p className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
             <span className="truncate">{call.problemTitle || <span className="font-normal text-muted-foreground">No problem written</span>}</span>
-            <CallSourceTag call={call} />
           </p>
           {call.description && <p className="truncate text-xs text-muted-foreground">{call.description}</p>}
         </div>

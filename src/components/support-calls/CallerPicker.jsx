@@ -55,7 +55,6 @@ export function CallerPicker({ type, linked, onPick, onUnlink, error }) {
         <Link2 className="size-4 shrink-0 text-primary" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">
           Linked to <span className="font-semibold">{linked.name || `an unnamed ${label}`}</span>
-          <span className="text-muted-foreground"> · this call also shows on its page</span>
         </span>
         <button
           type="button"
