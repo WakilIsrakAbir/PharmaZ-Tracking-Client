@@ -4,7 +4,8 @@
 //   StatusUpdate         new status, next visit, a note, and the implementation steps (with the
 //                        Support status: the problem and description, saved as a support call)
 //   ImplementationSteps  the checklist shown while the status is Implementation
-//   History              every update, newest first (admins can delete one: DeleteUpdateDialog.jsx)
+//   History              every update, newest first (admins can delete one: DeleteUpdateDialog.jsx);
+//                        a Support update's call can be edited, resolved or reopened (EditCallDialog.jsx)
 // Who submitted the form and who is assigned are at the top of the details (RecordDetails.jsx).
 
 import { useState } from "react";
@@ -15,6 +16,7 @@ import { toast } from "sonner";
 import { useUser } from "@/components/app-shell/useUser";
 import { AssignDialog } from "@/components/record-details/AssignDialog";
 import { DeleteUpdateDialog } from "@/components/record-details/DeleteUpdateDialog";
+import { EditCallDialog } from "@/components/record-details/EditCallDialog";
 import { madeAt, madeBy, statusLabel, typedNote, visitWhen } from "@/components/record-details/updates";
 import { CallStatusBadge } from "@/components/shared/common";
 import { TimeSelect, movedEndTime } from "@/components/shared/TimeSelect";
@@ -482,6 +484,7 @@ function History({ record, highlightDay }) {
   // The update in the "Delete update" dialog. It stays set while the dialog closes, so its content
   // doesn't vanish during the animation.
   const [deleting, setDeleting] = useState({ open: false, update: null });
+  const [editingCall, setEditingCall] = useState(null); // the support call in the Edit dialog
   const shown = expanded ? newestFirst : newestFirst.slice(0, HISTORY_PREVIEW);
   const hidden = newestFirst.length - shown.length;
   return (
@@ -512,14 +515,25 @@ function History({ record, highlightDay }) {
                   )}
                   {/* Support written before 11 Dec 2026 was the note itself; it is now the line's support call, shown below instead. */}
                   {note && !entry.supportCall && <p className="mt-0.5 text-sm wrap-break-word">{note}</p>}
-                  {/* The support call this update wrote, as it is now (it can be changed under Support calls or in the call log). */}
+                  {/* The support call this update wrote, as it is now (changed here with Edit, or in the support log). */}
                   {entry.supportCall && (
                     <div className="mt-1 rounded-md border border-status-support/30 bg-status-support-soft/50 px-2 py-1.5">
-                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                        <Headset className="size-3.5 shrink-0 text-status-support-ink" aria-hidden="true" />
-                        <span className="min-w-0 font-medium wrap-break-word">{entry.supportCall.problemTitle || "Support given"}</span>
-                        <CallStatusBadge status={entry.supportCall.status} className="px-2 text-[11px]" />
-                      </p>
+                      <div className="flex items-start gap-2">
+                        <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                          <Headset className="size-3.5 shrink-0 text-status-support-ink" aria-hidden="true" />
+                          <span className="min-w-0 font-medium wrap-break-word">{entry.supportCall.problemTitle || "Support given"}</span>
+                          <CallStatusBadge status={entry.supportCall.status} className="px-2 text-[11px]" />
+                        </p>
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          className="-my-0.5 -mr-1 shrink-0 text-muted-foreground"
+                          onClick={() => setEditingCall({ ...entry.supportCall, id: entry.supportCall.id ?? entry.supportCall._id })}
+                          aria-label={`Edit the support given on ${visitWhen(entry)}`}
+                        >
+                          <Pencil /> Edit
+                        </Button>
+                      </div>
                       {entry.supportCall.description && <p className="mt-0.5 text-sm whitespace-pre-line text-muted-foreground wrap-break-word">{entry.supportCall.description}</p>}
                     </div>
                   )}
@@ -558,6 +572,7 @@ function History({ record, highlightDay }) {
           </li>
         )}
       </ol>
+      {editingCall && <EditCallDialog key={editingCall.id} record={record} call={editingCall} onClose={() => setEditingCall(null)} />}
       {deleting.update && (
         <DeleteUpdateDialog
           record={record}

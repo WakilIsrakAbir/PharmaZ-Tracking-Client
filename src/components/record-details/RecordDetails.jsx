@@ -8,9 +8,10 @@
 //   DetailsCard  read only: name and status, visit and place, phone and notes (below)
 //   StatusCard   the part you can change (status, next visit, note, implementation steps),
 //                then the history, then who submitted the form (StatusCard.jsx)
-//   SupportCallsCard  the support given to it: calls from the call log and Support updates, which
-//                can be resolved, reopened and edited here (full page only; SupportCallsCard.jsx)
 //   FormCard     all the numbered fields of the paper form (full page only, below)
+// No separate list of visits or support calls: the history (StatusCard) already has every visit and
+// the support given at it, and the support box there can be edited. Who goes on an earlier visit is
+// changed from the calendar (Show on calendar).
 
 import { useState } from "react";
 import Link from "next/link";
@@ -21,7 +22,6 @@ import { toast } from "sonner";
 import { useUser } from "@/components/app-shell/useUser";
 import { AssignDialog } from "@/components/record-details/AssignDialog";
 import { Card, StatusCard } from "@/components/record-details/StatusCard";
-import { SupportCallsCard } from "@/components/record-details/SupportCallsCard";
 import { Avatar, ConfirmDialog, EmptyState, PageHeader, StatusBadge, TypeBadge } from "@/components/shared/common";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -44,8 +44,6 @@ export function RecordDetails({ type, id, layout = "page", highlightDay = null, 
     return (
       <div className="space-y-3">
         <DetailsCard record={record} visitDay={visitDay} />
-        {/* No Support calls card here: the support given at visits is already in the history, and the
-            panel stays short. The full page has the card (with calls from the call log too). */}
         <StatusCard record={record} editHref={`${TYPES[type].path}/${record.id}/edit`} highlightDay={highlightDay} />
       </div>
     );
@@ -57,8 +55,6 @@ export function RecordDetails({ type, id, layout = "page", highlightDay = null, 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           <DetailsCard record={record} />
-          <SupportCallsCard record={record} />
-          <VisitsCard record={record} />
           <FormCard record={record} />
         </div>
         {/* Below the fixed header (back link, title and buttons) at the top of the screen. */}
@@ -292,52 +288,6 @@ function WhoGoes({ record, visit, isAdmin }) {
       )}
       {isAdmin && <AssignDialog open={assigning} onOpenChange={setAssigning} record={record} visit={visit} />}
     </section>
-  );
-}
-
-// Full page: every visit of the onboarding, newest first, each with who goes (admins can change it).
-//   ┃ Tue 17 Nov 2026 · 10:00 AM – 12:00 PM   [Now]
-//   ┃ [● Implementation · 1/3]  👥 Rafi, Sumi                         [Assign]
-function VisitsCard({ record }) {
-  const isAdmin = useUser()?.role === "admin";
-  const [assigning, setAssigning] = useState(null); // the visit in the dialog
-  const visits = [...(record.visits ?? [])].reverse();
-  if (visits.length === 0) return null;
-  return (
-    <Card title="Visits">
-      <ul className="-my-1 divide-y">
-        {visits.map((visit) => (
-          <li key={visit.day} className="flex items-stretch gap-3 py-3">
-            <span className={cn("w-1 shrink-0 rounded-full", STATUSES[visit.status]?.dot)} aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium tabular-nums">
-                {formatDate(visit.visitDate, "EEE d MMM yyyy")} · {formatTimeRange(visit.visitDate, visit.visitEndDate)}
-                {visit.current && (
-                  <span className="rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-semibold tracking-wide text-primary uppercase">Now</span>
-                )}
-              </p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                <StatusBadge status={visit.status} steps={visit.steps} />
-                <span className="inline-flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-                  <Users className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">
-                    {visit.assignedTo.length ? visit.assignedTo.map((person) => person.name).join(", ") : "No one chosen yet"}
-                  </span>
-                </span>
-              </div>
-            </div>
-            {isAdmin && (
-              <Button variant="ghost" size="sm" className="shrink-0 self-center" onClick={() => setAssigning(visit)} aria-label={`Who goes on ${formatDate(visit.visitDate, "EEE d MMM")}`}>
-                <UserPlus /> Assign
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
-      {isAdmin && assigning && (
-        <AssignDialog open onOpenChange={(open) => !open && setAssigning(null)} record={record} visit={assigning} />
-      )}
-    </Card>
   );
 }
 
