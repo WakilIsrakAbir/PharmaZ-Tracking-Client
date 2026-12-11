@@ -1,20 +1,22 @@
 "use client";
 
 // Section 2 of a form's details, the part you can change:
-//   StatusUpdate         new status, next visit, a note, and the implementation steps
+//   StatusUpdate         new status, next visit, a note, and the implementation steps (with the
+//                        Support status: the problem and description, saved as a support call)
 //   ImplementationSteps  the checklist shown while the status is Implementation
 //   History              every update, newest first (admins can delete one: DeleteUpdateDialog.jsx)
 // Who submitted the form and who is assigned are at the top of the details (RecordDetails.jsx).
 
 import { useState } from "react";
 import Link from "next/link";
-import { CalendarDays, ChevronDown, ChevronUp, Ellipsis, ListChecks, LoaderCircle, Pencil, PencilLine, Plus, Trash2, Users, X } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronUp, Ellipsis, Headset, ListChecks, LoaderCircle, Pencil, PencilLine, Plus, Trash2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { useUser } from "@/components/app-shell/useUser";
 import { AssignDialog } from "@/components/record-details/AssignDialog";
 import { DeleteUpdateDialog } from "@/components/record-details/DeleteUpdateDialog";
 import { madeAt, madeBy, statusLabel, typedNote, visitWhen } from "@/components/record-details/updates";
+import { CallStatusBadge } from "@/components/shared/common";
 import { TimeSelect, movedEndTime } from "@/components/shared/TimeSelect";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -86,6 +88,11 @@ function StatusUpdate({ record }) {
   const [time, setTime] = useState(toTimeInput(record.visitDate));
   const [endTime, setEndTime] = useState(record.visitEndDate ? toTimeInput(record.visitEndDate) : ""); // "" = no end time
   const [note, setNote] = useState("");
+  // With the Support status: the support given at this visit. Saved, it is also a call in the call
+  // log (linked to this record), solved at the visit unless "Solved" is unticked.
+  const [problem, setProblem] = useState("");
+  const [description, setDescription] = useState("");
+  const [solved, setSolved] = useState(true);
   const [steps, setSteps] = useState(savedSteps);
   // Admins: who goes on the visit this update sets. It starts as who goes on the current visit (null
   // for nobody), so a rescheduled visit keeps them; change it when other people go on the next visit.
@@ -100,9 +107,11 @@ function StatusUpdate({ record }) {
   const dateChanged = visitDate !== new Date(record.visitDate).toISOString();
   const endChanged = visitEndDate !== (record.visitEndDate ? new Date(record.visitEndDate).toISOString() : null);
   const stepsChanged = JSON.stringify(stepsToSave(steps)) !== JSON.stringify(stepsToSave(savedSteps));
-  const hasNote = note.trim() !== "";
+  const isSupport = status === "support";
+  const hasNote = !isSupport && note.trim() !== ""; // with Support, the problem and description take the note's place
+  const hasSupport = isSupport && (problem.trim() !== "" || description.trim() !== "");
   const teamChanged = isAdmin && teamKey(team) !== teamKey(savedTeam);
-  const canSave = Boolean(day) && (statusChanged || dateChanged || endChanged || stepsChanged || hasNote || teamChanged) && !updateStatus.isPending;
+  const canSave = Boolean(day) && (statusChanged || dateChanged || endChanged || stepsChanged || hasNote || hasSupport || teamChanged) && !updateStatus.isPending;
 
   // A new start time takes the end time along, so the visit keeps its length.
   function changeStartTime(next) {
@@ -111,19 +120,22 @@ function StatusUpdate({ record }) {
   }
 
   // Only the days the steps were done, or only who goes, changed: the API adds no history line for that.
-  const visitSame = !statusChanged && !dateChanged && !endChanged && !hasNote;
+  const visitSame = !statusChanged && !dateChanged && !endChanged && !hasNote && !hasSupport;
   const onlyStepDays = visitSame && !teamChanged && stepsChanged && sameSteps(withoutDays(steps), withoutDays(savedSteps));
   const onlyTeam = visitSame && !stepsChanged && teamChanged;
 
   async function save() {
-    const change = { id: record.id, status, visitDate, visitEndDate, note: note.trim() };
+    const change = { id: record.id, status, visitDate, visitEndDate, note: isSupport ? "" : note.trim() };
+    if (hasSupport) change.supportCall = { problemTitle: problem.trim(), description: description.trim(), status: solved ? "resolved" : "open" };
     if (stepsChanged) change.implementationSteps = stepsToSave(steps);
     // An admin always says who goes on the visit being saved ([] for nobody).
     if (isAdmin) change.visitTeam = (team ?? []).map(({ email, name, teammate }) => (teammate ? { email } : { email, name }));
     try {
       // A new status or visit time is emailed to everyone assigned; say who got it, and in red who didn't.
       const { meta } = await updateStatus.mutateAsync(change);
-      const saved = statusChanged
+      const saved = hasSupport
+        ? `Support saved${statusChanged ? `: ${record.name || "the form"} is now in Support` : ""}. It shows under Support calls.`
+        : statusChanged
         ? `${record.name || "Form"} is now in ${STATUSES[status].label}.`
         : onlyStepDays
           ? "Step dates saved."
@@ -184,17 +196,75 @@ function StatusUpdate({ record }) {
         </div>
       )}
       {status === "implementation" && <ImplementationSteps steps={steps} savedSteps={savedSteps} onChange={setSteps} />}
-      <Textarea
-        rows={2}
-        className="bg-background"
-        placeholder="Add a note (optional), e.g. Training done"
-        value={note}
-        onChange={(event) => setNote(event.target.value)}
-      />
+      {isSupport ? (
+        <SupportFields
+          id={record.id}
+          problem={problem}
+          description={description}
+          solved={solved}
+          onProblem={setProblem}
+          onDescription={setDescription}
+          onSolved={setSolved}
+        />
+      ) : (
+        <Textarea
+          rows={2}
+          className="bg-background"
+          placeholder="Add a note (optional), e.g. Training done"
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+        />
+      )}
       <Button className="w-full" onClick={save} disabled={!canSave}>
         {updateStatus.isPending && <LoaderCircle className="animate-spin" />}
         Save update
       </Button>
+    </div>
+  );
+}
+
+// With the Support status, in place of the note: what the support was about. Saved with the update,
+// it becomes a support call (in the call log and under Support calls); left empty, the update is
+// saved without one.
+//   Problem       [GRN upload issue                ]
+//   Description   [Re-uploaded, checked with owner ]
+//   [✓] Solved at this visit
+function SupportFields({ id, problem, description, solved, onProblem, onDescription, onSolved }) {
+  return (
+    <div className="space-y-2 rounded-lg border border-status-support/40 bg-background p-3">
+      <p className="flex items-center gap-1.5 text-xs font-semibold text-status-support-ink">
+        <Headset className="size-3.5" aria-hidden="true" /> Support given <span className="font-normal text-muted-foreground">(optional)</span>
+      </p>
+      <div className="space-y-1">
+        <label htmlFor={`support-problem-${id}`} className="text-xs font-medium text-muted-foreground">
+          Problem
+        </label>
+        <Input
+          id={`support-problem-${id}`}
+          value={problem}
+          maxLength={120}
+          placeholder="e.g. GRN upload issue"
+          onChange={(event) => onProblem(event.target.value)}
+        />
+      </div>
+      <div className="space-y-1">
+        <label htmlFor={`support-description-${id}`} className="text-xs font-medium text-muted-foreground">
+          Description
+        </label>
+        <Textarea
+          id={`support-description-${id}`}
+          rows={2}
+          value={description}
+          maxLength={2000}
+          placeholder="What was wrong, what was done"
+          onChange={(event) => onDescription(event.target.value)}
+        />
+      </div>
+      <label className="flex cursor-pointer items-center gap-2 text-sm">
+        <input type="checkbox" checked={solved} onChange={(event) => onSolved(event.target.checked)} className="size-4 accent-primary" />
+        Solved at this visit
+        <span className="text-xs text-muted-foreground">({solved ? "Resolved" : "stays Open"} in the call log)</span>
+      </label>
     </div>
   );
 }
@@ -440,7 +510,19 @@ function History({ record, highlightDay }) {
                       <ListChecks className="size-3.5" aria-hidden="true" /> {entry.steps.done} of {entry.steps.total} steps done
                     </p>
                   )}
-                  {note && <p className="mt-0.5 text-sm wrap-break-word">{note}</p>}
+                  {/* Support written before 11 Dec 2026 was the note itself; it is now the line's support call, shown below instead. */}
+                  {note && !entry.supportCall && <p className="mt-0.5 text-sm wrap-break-word">{note}</p>}
+                  {/* The support call this update wrote, as it is now (it can be changed under Support calls or in the call log). */}
+                  {entry.supportCall && (
+                    <div className="mt-1 rounded-md border border-status-support/30 bg-status-support-soft/50 px-2 py-1.5">
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                        <Headset className="size-3.5 shrink-0 text-status-support-ink" aria-hidden="true" />
+                        <span className="min-w-0 font-medium wrap-break-word">{entry.supportCall.problemTitle || "Support given"}</span>
+                        <CallStatusBadge status={entry.supportCall.status} className="px-2 text-[11px]" />
+                      </p>
+                      {entry.supportCall.description && <p className="mt-0.5 text-sm whitespace-pre-line text-muted-foreground wrap-break-word">{entry.supportCall.description}</p>}
+                    </div>
+                  )}
                   <p className="mt-0.5 text-xs text-muted-foreground">
                   {madeBy(entry)} · <span className="whitespace-nowrap">{madeAt(entry.at)}</span>
                 </p>

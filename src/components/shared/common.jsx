@@ -2,7 +2,7 @@
 
 // Small pieces used on many pages:
 //   Page layout   PageHeader, EmptyState, PageSkeleton, ServerUnreachable
-//   Labels        StatusBadge, TypeIcon, TypeBadge, Avatar
+//   Labels        StatusBadge, CallStatusBadge, CallSourceTag, TypeIcon, TypeBadge, Avatar
 //   Lists         Select, Pagination, PAGE_SIZES
 //   Forms         FormField, fieldProps, showServerErrors, PasswordInput, passwordRules
 //   Dialogs       ConfirmDialog
@@ -157,6 +157,19 @@ export function CallStatusBadge({ status, className }) {
     <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap", badge, className)}>
       <span className={cn("size-1.5 rounded-full", dot)} aria-hidden="true" />
       {label}
+    </span>
+  );
+}
+
+// "Visit" beside a support call written by a Support update after a visit (not logged in the call log).
+export function CallSourceTag({ call, className }) {
+  if (call.source !== "visit") return null;
+  return (
+    <span
+      title="Written by a Support update after a visit"
+      className={cn("shrink-0 rounded-full bg-status-support-soft px-1.5 py-px text-[10px] font-semibold tracking-wide text-status-support-ink uppercase", className)}
+    >
+      Visit
     </span>
   );
 }

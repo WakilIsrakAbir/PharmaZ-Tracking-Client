@@ -311,8 +311,9 @@ function RecordRow({ record, path, showSubmitter, words }) {
         <div className="flex min-w-0 items-center gap-3">
           <Avatar name={record.name || "?"} className="size-10" />
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <p className="truncate font-semibold">
+            {/* The whole name, on as many lines as it needs (never cut off with "…"), on any screen. */}
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <p className="min-w-0 leading-snug font-semibold wrap-break-word">
                 <Marked text={record.name || `Unnamed ${record.type}`} words={words} />
               </p>
               {record.type === "pharmacy" && record.pharmacyType && (
@@ -321,7 +322,7 @@ function RecordRow({ record, path, showSubmitter, words }) {
                 </span>
               )}
             </div>
-            <p className="truncate text-sm text-muted-foreground tabular-nums">{record.phone ? formatPhone(record.phone) : "—"}</p>
+            <p className="text-sm whitespace-nowrap text-muted-foreground tabular-nums">{record.phone ? formatPhone(record.phone) : "—"}</p>
           </div>
         </div>
         <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:row-start-auto">

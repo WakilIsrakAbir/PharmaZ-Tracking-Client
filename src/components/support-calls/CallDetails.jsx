@@ -1,19 +1,25 @@
 "use client";
 
 // One support call, at /support-calls/:id: who called and the problem, Resolve / Reopen, Edit and
-// Delete, and under it when the call came in, who logged it and when it was resolved.
+// Delete, and under it when the call came in (and finished), the doctor or pharmacy it is linked to,
+// who logged it and when it was resolved.
 
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, CircleCheck, MessageCircle, Pencil, Phone, RotateCcw, SearchX, Trash2, UserRound } from "lucide-react";
+import { CalendarClock, CircleCheck, Link2, MessageCircle, Pencil, Phone, RotateCcw, SearchX, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 
-import { Avatar, CallStatusBadge, ConfirmDialog, EmptyState, PageHeader, TypeBadge } from "@/components/shared/common";
+import { useUser } from "@/components/app-shell/useUser";
+import { Avatar, CallSourceTag, CallStatusBadge, ConfirmDialog, EmptyState, PageHeader, TypeBadge } from "@/components/shared/common";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useChangeCallStatus, useDeleteSupportCall, useSupportCall } from "@/lib/api";
-import { formatDate, formatPhone, relativeDay, timeAgo, whatsappNumber } from "@/lib/format";
+import { TYPES } from "@/lib/constants";
+import { formatDate, formatDuration, formatPhone, formatTimeRange, relativeDay, timeAgo, whatsappNumber } from "@/lib/format";
+
+// "Rahman Pharmacy", or "Unknown caller" for a call logged without a name.
+const callerOf = (call) => call.callerName || "Unknown caller";
 
 export function CallDetails({ id }) {
   const { data: call, isPending, isError } = useSupportCall(id);
@@ -25,7 +31,7 @@ export function CallDetails({ id }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader back={{ href: "/support-calls", label: "Call log" }} title={call.callerName} actions={<PageActions call={call} />} />
+      <PageHeader back={{ href: "/support-calls", label: "Call log" }} title={callerOf(call)} actions={<PageActions call={call} />} />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <ProblemCard call={call} />
         <AboutCard call={call} />
@@ -42,11 +48,12 @@ function PageActions({ call }) {
   const deleteCall = useDeleteSupportCall();
   const [confirming, setConfirming] = useState(false);
   const isOpen = call.status === "open";
+  const caller = callerOf(call);
 
   async function toggleStatus() {
     try {
       await changeStatus.mutateAsync({ id: call.id, status: isOpen ? "resolved" : "open" });
-      toast.success(isOpen ? `${call.callerName}'s call is resolved.` : `${call.callerName}'s call is open again.`);
+      toast.success(isOpen ? `${caller}'s call is resolved.` : `${caller}'s call is open again.`);
     } catch (error) {
       toast.error(error.message);
     }
@@ -55,7 +62,7 @@ function PageActions({ call }) {
   async function confirmDelete() {
     try {
       await deleteCall.mutateAsync(call.id);
-      toast.success(`${call.callerName}'s call was deleted.`);
+      toast.success(`${caller}'s call was deleted.`);
       router.push("/support-calls");
     } catch (error) {
       toast.error(error.message);
@@ -73,14 +80,18 @@ function PageActions({ call }) {
           <Pencil /> Edit
         </Link>
       </Button>
-      <Button variant="outline" onClick={() => setConfirming(true)} aria-label={`Delete ${call.callerName}'s call`} className="text-destructive">
+      <Button variant="outline" onClick={() => setConfirming(true)} aria-label={`Delete ${caller}'s call`} className="text-destructive">
         <Trash2 />
       </Button>
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
-        title={`Delete ${call.callerName}'s call?`}
-        description="This removes the call from the log for everyone. It can't be undone."
+        title={`Delete ${caller}'s call?`}
+        description={
+          call.record
+            ? `This removes the call from the log and from the ${TYPES[call.callerType].label.toLowerCase()}'s page for everyone. It can't be undone.`
+            : "This removes the call from the log for everyone. It can't be undone."
+        }
         confirmLabel="Delete"
         destructive
         pending={deleteCall.isPending}
@@ -96,33 +107,36 @@ function ProblemCard({ call }) {
     <section aria-label="The call" className="divide-y overflow-hidden rounded-xl border bg-card">
       <div className="p-4 sm:p-5">
         <div className="flex items-start gap-4">
-          <Avatar name={call.callerName} className="size-14 rounded-xl text-base" />
+          <Avatar name={call.callerName || "?"} className="size-14 rounded-xl text-base" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
               <TypeBadge type={call.callerType} />
               <CallStatusBadge status={call.status} />
+              <CallSourceTag call={call} className="py-0.5 text-[11px]" />
             </div>
-            <h2 className="mt-2 text-lg leading-snug font-semibold text-balance">{call.callerName}</h2>
-            <p className="text-sm text-muted-foreground tabular-nums">{formatPhone(call.phone)}</p>
+            <h2 className="mt-2 text-lg leading-snug font-semibold text-balance">{callerOf(call)}</h2>
+            <p className="text-sm text-muted-foreground tabular-nums">{call.phone ? formatPhone(call.phone) : "No phone number"}</p>
           </div>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <Button variant="outline" size="sm" asChild>
-            <a href={`tel:${call.phone}`}>
-              <Phone /> Call back
-            </a>
-          </Button>
-          <Button variant="outline" size="sm" asChild>
-            <a href={`https://wa.me/${whatsappNumber(call.phone)}`} target="_blank" rel="noreferrer">
-              <MessageCircle /> WhatsApp
-            </a>
-          </Button>
-        </div>
+        {call.phone && (
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <a href={`tel:${call.phone}`}>
+                <Phone /> Call back
+              </a>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <a href={`https://wa.me/${whatsappNumber(call.phone)}`} target="_blank" rel="noreferrer">
+                <MessageCircle /> WhatsApp
+              </a>
+            </Button>
+          </div>
+        )}
       </div>
 
       <div className="p-4 sm:p-5">
         <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Problem</h3>
-        <p className="mt-1.5 font-semibold">{call.problemTitle}</p>
+        <p className="mt-1.5 font-semibold">{call.problemTitle || <span className="font-normal text-muted-foreground">No problem written</span>}</p>
         {call.description ? (
           <p className="mt-2 text-sm whitespace-pre-line">{call.description}</p>
         ) : (
@@ -133,14 +147,29 @@ function ProblemCard({ call }) {
   );
 }
 
-// When the call came in, who logged it, and when it was resolved.
+// When the call came in (and finished), what it is linked to, who logged it, and when it was resolved.
 function AboutCard({ call }) {
   const by = call.createdBy;
+  const isAdmin = useUser()?.role === "admin";
+  const type = TYPES[call.callerType];
   return (
     <section aria-label="About this call" className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
-      <Row icon={CalendarClock} label="Called">
-        {relativeDay(call.calledAt, new Date())}, {formatDate(call.calledAt, "d MMM yyyy · h:mm a")}
+      <Row icon={CalendarClock} label={call.source === "visit" ? "Visit" : "Called"}>
+        {relativeDay(call.calledAt, new Date())}, {formatDate(call.calledAt, "d MMM yyyy")} · <span className="tabular-nums">{formatTimeRange(call.calledAt, call.endedAt)}</span>
+        {call.endedAt && <span className="font-normal text-muted-foreground"> ({formatDuration(call.calledAt, call.endedAt)})</span>}
       </Row>
+      {call.record && (
+        <Row icon={Link2} label={`Linked ${type.label.toLowerCase()}`}>
+          {/* Only admins can open the onboarding pages from here (the support team has no access to them). */}
+          {isAdmin ? (
+            <Link href={`${type.path}/${call.record}`} className="text-primary hover:underline">
+              {call.callerName || `Open the ${type.label.toLowerCase()}`}
+            </Link>
+          ) : (
+            <span>{call.callerName || `A ${type.label.toLowerCase()} in the database`}</span>
+          )}
+        </Row>
+      )}
       <Row icon={UserRound} label="Logged by">
         {by ? (
           <span className="flex items-center gap-2.5">
@@ -163,7 +192,9 @@ function AboutCard({ call }) {
           {formatDate(call.resolvedAt, "d MMM yyyy · h:mm a")} <span className="font-normal text-muted-foreground">({timeAgo(call.resolvedAt)})</span>
         </Row>
       )}
-      <p className="border-t pt-3 text-xs text-muted-foreground">Last changed {timeAgo(call.updatedAt)}.</p>
+      <p className="border-t pt-3 text-xs text-muted-foreground">
+        {call.source === "visit" ? "Written by a Support update after a visit. " : ""}Last changed {timeAgo(call.updatedAt)}.
+      </p>
     </section>
   );
 }

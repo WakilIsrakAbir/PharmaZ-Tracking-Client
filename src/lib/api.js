@@ -113,6 +113,9 @@ function useRecordMutation(type, request) {
       if (record) queryClient.setQueryData(["record", type, record.id], record);
       queryClient.invalidateQueries({ queryKey: ["records", type] });
       queryClient.invalidateQueries({ queryKey: ["calendar"] });
+      // A Support update can write a support call (see useUpdateStatus).
+      queryClient.invalidateQueries({ queryKey: ["record-support-calls", type] });
+      queryClient.invalidateQueries({ queryKey: ["support-calls"] });
     },
   });
 }
@@ -121,7 +124,9 @@ function useRecordMutation(type, request) {
 export const useSaveRecord = (type) =>
   useRecordMutation(type, ({ id, values }) => api(id ? `${pathFor(type)}/${id}` : pathFor(type), { method: id ? "PUT" : "POST", body: values }));
 
-// { id, status, visitDate, note }
+// { id, status, visitDate, visitEndDate, note, implementationSteps?, visitTeam?, supportCall? }
+// `supportCall` ({ problemTitle, description, status }) with the Support status also writes a call
+// to the call log, linked to the record.
 export const useUpdateStatus = (type) =>
   useRecordMutation(type, ({ id, ...change }) => api(`${pathFor(type)}/${id}/status`, { method: "PATCH", body: change }));
 
@@ -165,6 +170,33 @@ export const useRestoreUpdate = (type) =>
   useRecordMutation(type, ({ id, removal }) => api(`${pathFor(type)}/${id}/history/restore`, { method: "POST", body: { removal } }));
 
 // ---------------------------------------------------------------------------
+// The support calls of one doctor or pharmacy (its details page and the dashboard panel): the calls
+// logged in the call log for it, and those written by a Support update. Whoever sees the record.
+// ---------------------------------------------------------------------------
+export function useRecordSupportCalls(type, id) {
+  return useQuery({
+    queryKey: ["record-support-calls", type, id],
+    queryFn: async () => (await api(`${pathFor(type)}/${id}/support-calls`)).data,
+    enabled: Boolean(type && id),
+  });
+}
+
+// { callId, problemTitle?, description?, status? } changes one of them. The call log and the
+// record's history show the same call, so they are refreshed too.
+export function useUpdateRecordSupportCall(type, id) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ callId, ...change }) => (await api(`${pathFor(type)}/${id}/support-calls/${callId}`, { method: "PATCH", body: change })).data,
+    onSuccess: (call) => {
+      queryClient.invalidateQueries({ queryKey: ["record-support-calls", type, id] });
+      queryClient.invalidateQueries({ queryKey: ["record", type, id] });
+      queryClient.invalidateQueries({ queryKey: ["support-calls"] });
+      if (call) queryClient.setQueryData(["support-call", call.id], (old) => (old ? { ...old, ...call } : old));
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Support calls (the support team and admins)
 // ---------------------------------------------------------------------------
 
@@ -187,7 +219,20 @@ export function useSupportCall(id) {
   });
 }
 
+// "Log a call": the doctors or pharmacies in the database whose name, phone or place matches
+// `search` → [{ id, type, name, phone, subtitle }] (20 at most). `enabled` while the list is open.
+export function useCallers(type, search, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: ["callers", type, search],
+    queryFn: async () => (await api(`/support-calls/callers?${queryString({ type, search })}`)).data,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+    enabled,
+  });
+}
+
 // After any change: refresh the log, and keep the changed call. Resolves with the saved call.
+// A call linked to a doctor or pharmacy also shows on its page (and in its history), so those follow.
 function useSupportCallMutation(request) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -195,6 +240,8 @@ function useSupportCallMutation(request) {
     onSuccess: (call) => {
       if (call) queryClient.setQueryData(["support-call", call.id], call);
       queryClient.invalidateQueries({ queryKey: ["support-calls"] });
+      queryClient.invalidateQueries({ queryKey: ["record-support-calls"] });
+      queryClient.invalidateQueries({ queryKey: ["record"] });
     },
   });
 }

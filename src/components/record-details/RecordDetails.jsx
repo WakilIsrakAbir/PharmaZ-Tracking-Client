@@ -8,6 +8,8 @@
 //   DetailsCard  read only: name and status, visit and place, phone and notes (below)
 //   StatusCard   the part you can change (status, next visit, note, implementation steps),
 //                then the history, then who submitted the form (StatusCard.jsx)
+//   SupportCallsCard  the support given to it: calls from the call log and Support updates, which
+//                can be resolved, reopened and edited here (full page only; SupportCallsCard.jsx)
 //   FormCard     all the numbered fields of the paper form (full page only, below)
 
 import { useState } from "react";
@@ -19,6 +21,7 @@ import { toast } from "sonner";
 import { useUser } from "@/components/app-shell/useUser";
 import { AssignDialog } from "@/components/record-details/AssignDialog";
 import { Card, StatusCard } from "@/components/record-details/StatusCard";
+import { SupportCallsCard } from "@/components/record-details/SupportCallsCard";
 import { Avatar, ConfirmDialog, EmptyState, PageHeader, StatusBadge, TypeBadge } from "@/components/shared/common";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -41,6 +44,8 @@ export function RecordDetails({ type, id, layout = "page", highlightDay = null, 
     return (
       <div className="space-y-3">
         <DetailsCard record={record} visitDay={visitDay} />
+        {/* No Support calls card here: the support given at visits is already in the history, and the
+            panel stays short. The full page has the card (with calls from the call log too). */}
         <StatusCard record={record} editHref={`${TYPES[type].path}/${record.id}/edit`} highlightDay={highlightDay} />
       </div>
     );
@@ -52,6 +57,7 @@ export function RecordDetails({ type, id, layout = "page", highlightDay = null, 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           <DetailsCard record={record} />
+          <SupportCallsCard record={record} />
           <VisitsCard record={record} />
           <FormCard record={record} />
         </div>

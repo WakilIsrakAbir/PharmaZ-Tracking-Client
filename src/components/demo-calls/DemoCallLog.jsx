@@ -340,22 +340,27 @@ export function DemoCallLog() {
 const COLUMNS = "md:grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_10rem_8rem_5.5rem]";
 const ADMIN_COLUMNS = "md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_minmax(0,0.9fr)_10rem_8rem_5.5rem]";
 
+// On phones, one under the other: the pharmacy (its whole name, on as many lines as it needs), then
+// the badge with Edit / Delete on its right, the location, when, and who logged it. On large screens,
+// one row of columns (COLUMNS).
 function DemoCallRow({ call, columns, showLoggedBy, onDelete }) {
+  const hasPlace = Boolean(call.location || call.notes);
   return (
     <li className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3 transition-colors hover:bg-muted/40", columns)}>
-      <Link href={`/demo-calls/${call.id}`} className="flex min-w-0 items-center gap-3 outline-none focus-visible:underline">
+      <Link href={`/demo-calls/${call.id}`} className="col-span-2 flex min-w-0 items-center gap-3 outline-none focus-visible:underline md:col-span-1">
         <Avatar name={call.pharmacyName || "Pharmacy"} className="size-10 shrink-0" />
         <div className="min-w-0">
-          <p className="truncate font-semibold">{call.pharmacyName || "Unnamed Pharmacy"}</p>
-          {call.personName && <p className="truncate text-xs text-muted-foreground">{call.personName}</p>}
-          <p className="truncate text-sm text-muted-foreground tabular-nums">
-            {call.phone ? formatPhone(call.phone) : "No phone"}
-            {call.email && <span className="text-xs"> · {call.email}</span>}
-          </p>
+          <p className="leading-snug font-semibold wrap-break-word">{call.pharmacyName || "Unnamed Pharmacy"}</p>
+          {call.personName && <p className="text-xs text-muted-foreground wrap-break-word">{call.personName}</p>}
+          <p className="text-sm whitespace-nowrap text-muted-foreground tabular-nums">{call.phone ? formatPhone(call.phone) : "No phone"}</p>
+          {call.email && <p className="truncate text-xs text-muted-foreground">{call.email}</p>}
         </div>
       </Link>
 
-      <Link href={`/demo-calls/${call.id}`} className="col-span-2 row-start-2 min-w-0 outline-none md:col-span-1 md:row-start-auto">
+      <Link
+        href={`/demo-calls/${call.id}`}
+        className={cn("col-span-2 row-start-3 min-w-0 outline-none md:col-span-1 md:row-start-auto", !hasPlace && "hidden md:block")}
+      >
         <p className="flex items-center gap-1.5 truncate text-sm font-medium">
           <MapPin className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="truncate">{call.location || "—"}</span>
@@ -364,18 +369,18 @@ function DemoCallRow({ call, columns, showLoggedBy, onDelete }) {
       </Link>
 
       {showLoggedBy && (
-        <p className="col-span-2 row-start-4 truncate text-xs text-muted-foreground md:col-span-1 md:row-start-auto md:text-sm">
+        <p className="col-span-2 row-start-5 truncate text-xs text-muted-foreground md:col-span-1 md:row-start-auto md:text-sm">
           <span className="md:hidden">Logged by </span>
           {call.createdBy?.name ?? "—"}
         </p>
       )}
 
-      <p className="col-span-2 row-start-3 text-sm md:col-span-1 md:row-start-auto">
+      <p className="col-span-2 row-start-4 text-sm md:col-span-1 md:row-start-auto">
         <span className="font-medium">{relativeDay(call.calledAt, new Date())}</span>
         <span className="text-muted-foreground"> · {formatDate(call.calledAt, "h:mm a")}</span>
       </p>
 
-      <div className="col-start-2 row-start-1 flex flex-wrap items-center gap-1.5 md:col-start-auto md:row-start-auto">
+      <div className="col-start-1 row-start-2 flex flex-wrap items-center gap-1.5 md:col-start-auto md:row-start-auto">
         {call.callAgain ? <CallAgainBadge /> : <DemoStatusBadge wantsDemo={call.wantsDemo} demoSent={call.demoSent} />}
       </div>
 

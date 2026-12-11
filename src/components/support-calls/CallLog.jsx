@@ -11,14 +11,14 @@ import { addDays } from "date-fns";
 import { ChevronRight, FilterX, Headset, PhoneIncoming, Search, TriangleAlert } from "lucide-react";
 
 import { useUser } from "@/components/app-shell/useUser";
-import { Avatar, CallStatusBadge, EmptyState, PageHeader, Pagination, Select, TypeIcon } from "@/components/shared/common";
+import { Avatar, CallSourceTag, CallStatusBadge, EmptyState, PageHeader, Pagination, Select, TypeIcon } from "@/components/shared/common";
 import { usePageSize } from "@/components/shared/usePageSize";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSupportCalls, useUsers } from "@/lib/api";
 import { CALL_STATUSES, TYPES } from "@/lib/constants";
-import { dayKey, dhakaDateTime, formatDate, formatPhone, relativeDay } from "@/lib/format";
+import { dayKey, dhakaDateTime, formatPhone, formatTimeRange, relativeDay } from "@/lib/format";
 import { useUrlParams } from "@/lib/useUrlParams";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +37,7 @@ const WHEN = [
   { value: "today", label: "Today" },
   { value: "week", label: "Last 7 days" },
   { value: "month", label: "Last 30 days" },
+  { value: "custom", label: "Custom range" }, // From and To days, picked beside it
 ];
 
 export function CallLog() {
@@ -49,6 +50,8 @@ export function CallLog() {
   const type = params.get("type") ?? "";
   const createdBy = params.get("by") ?? "";
   const when = params.get("when") ?? "";
+  const from = params.get("from") ?? ""; // with "Custom range": Dhaka days, both included
+  const to = params.get("to") ?? "";
   const sort = params.get("sort") ?? "";
   const page = Math.max(1, Number(params.get("page")) || 1);
   // As many rows as fit on the screen (no scrolling), unless a size was picked under Per page.
@@ -57,7 +60,7 @@ export function CallLog() {
   // Typing shows at once; the list follows a moment later, so not every keystroke asks the API.
   const [search, setSearch] = useState(params.get("q") ?? "");
   const query = useDeferredValue(search.trim());
-  const filtering = Boolean(query || type || createdBy || when); // something besides the tabs narrows the log
+  const filtering = Boolean(query || type || createdBy || when || from || to); // something besides the tabs narrows the log
 
   // Changing a filter goes back to the first page.
   function change(changes) {
@@ -66,7 +69,7 @@ export function CallLog() {
 
   function clearFilters() {
     setSearch("");
-    change({ q: null, status: null, type: null, by: null, when: null });
+    change({ q: null, status: null, type: null, by: null, when: null, from: null, to: null });
   }
 
   function goToPage(next) {
@@ -80,7 +83,7 @@ export function CallLog() {
     status,
     type,
     createdBy: createdBy === "me" ? user?.id : createdBy, // "me" is this person's own id
-    ...calledRange(when),
+    ...calledRange(when, from, to),
     sort,
     page,
     limit,
@@ -184,13 +187,23 @@ export function CallLog() {
               )}
             </FilterSelect>
           )}
-          <FilterSelect label="Called" value={when} onChange={(value) => change({ when: value })}>
+          <FilterSelect
+            label="Called"
+            value={when}
+            onChange={(value) => change(value === "custom" ? { when: "custom" } : { when: value, from: null, to: null })}
+          >
             {WHEN.map((choice) => (
               <option key={choice.value} value={choice.value}>
                 {choice.label}
               </option>
             ))}
           </FilterSelect>
+          {when === "custom" && (
+            <div className="flex flex-wrap items-center gap-2">
+              <DayInput label="From" value={from} max={to || dayKey(new Date())} onChange={(value) => change({ from: value })} />
+              <DayInput label="To" value={to} min={from || undefined} max={dayKey(new Date())} onChange={(value) => change({ to: value })} />
+            </div>
+          )}
           <FilterSelect label="Sort" value={sort} onChange={(value) => change({ sort: value })} neutral className="sm:ml-auto">
             {SORTS.map((choice) => (
               <option key={choice.value} value={choice.value}>
@@ -276,17 +289,21 @@ function CallRow({ call, columns, showLoggedBy }) {
         className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors outline-none hover:bg-muted/40 focus-visible:bg-muted/40", columns)}
       >
         <div className="flex min-w-0 items-center gap-3">
-          <Avatar name={call.callerName} className="size-10" />
+          <Avatar name={call.callerName || "?"} className="size-10" />
           <div className="min-w-0">
-            <p className="flex items-center gap-1.5 truncate font-semibold">
-              <TypeIcon type={call.callerType} className="size-3.5 shrink-0 text-muted-foreground" />
-              {call.callerName}
+            {/* The whole name, on as many lines as it needs (never cut off with "…"), on any screen. */}
+            <p className="flex items-start gap-1.5 leading-snug font-semibold">
+              <TypeIcon type={call.callerType} className="mt-1 size-3.5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 wrap-break-word">{call.callerName || <span className="font-normal text-muted-foreground">Unknown caller</span>}</span>
             </p>
-            <p className="truncate text-sm text-muted-foreground tabular-nums">{formatPhone(call.phone)}</p>
+            <p className="text-sm whitespace-nowrap text-muted-foreground tabular-nums">{call.phone ? formatPhone(call.phone) : "No phone"}</p>
           </div>
         </div>
         <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:row-start-auto">
-          <p className="truncate text-sm font-medium">{call.problemTitle}</p>
+          <p className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+            <span className="truncate">{call.problemTitle || <span className="font-normal text-muted-foreground">No problem written</span>}</span>
+            <CallSourceTag call={call} />
+          </p>
           {call.description && <p className="truncate text-xs text-muted-foreground">{call.description}</p>}
         </div>
         {showLoggedBy && (
@@ -297,7 +314,7 @@ function CallRow({ call, columns, showLoggedBy }) {
         )}
         <p className="col-span-2 row-start-3 text-sm md:col-span-1 md:row-start-auto">
           <span className="font-medium">{relativeDay(call.calledAt, new Date())}</span>
-          <span className="text-muted-foreground"> · {formatDate(call.calledAt, "h:mm a")}</span>
+          <span className="text-muted-foreground"> · {formatTimeRange(call.calledAt, call.endedAt)}</span>
         </p>
         <div className="col-start-2 row-start-1 md:col-start-auto md:row-start-auto">
           <CallStatusBadge status={call.status} />
@@ -321,8 +338,31 @@ function FilterSelect({ label, value, onChange, neutral = false, className, chil
   );
 }
 
-// The from/to Dhaka days of a "Called" choice, worked out when the log is asked for.
-function calledRange(when) {
+// One day of "Custom range" (From or To), tinted once picked. Clearing it leaves that side open.
+function DayInput({ label, value, min, max, onChange }) {
+  return (
+    <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
+      {label}
+      <input
+        type="date"
+        value={value}
+        min={min}
+        max={max}
+        onChange={(event) => onChange(event.target.value || null)}
+        aria-label={`${label} date`}
+        className={cn(
+          "h-8 rounded-full border bg-background px-3 text-sm text-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+          value && "border-primary bg-secondary text-secondary-foreground",
+        )}
+      />
+    </label>
+  );
+}
+
+// The from/to Dhaka days of a "Called" choice, worked out when the log is asked for. "Custom range"
+// uses the days picked (either may be left open).
+function calledRange(when, from, to) {
+  if (when === "custom") return { ...(from && { from }), ...(to && { to }) };
   const today = dayKey(new Date());
   if (when === "today") return { from: today, to: today };
   const noon = new Date(dhakaDateTime(today, "12:00")); // a moment inside today, safe to take days from
