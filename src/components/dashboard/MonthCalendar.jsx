@@ -11,7 +11,7 @@ import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { isEarlierVisit, monthStart, visitKey } from "@/components/dashboard/calendar";
 import { TypeIcon } from "@/components/shared/common";
 import { Button } from "@/components/ui/button";
-import { STATUSES } from "@/lib/constants";
+import { DEMO_MODES, STATUSES } from "@/lib/constants";
 import { formatDate, formatTimeRange } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +20,7 @@ const FILTERS = [
   { value: "all", label: "All" },
   { value: "doctor", label: "Doctors" },
   { value: "pharmacy", label: "Pharmacies" },
+  { value: "demo", label: "Demos" },
 ];
 const CHIPS_PER_DAY = 3; // more than this shows "+N more"
 const CHIPS_PER_DAY_XL = 1; // on large screens the calendar fits the screen, so the cells are short: one one-line chip per day, the rest as "+N more"
@@ -32,14 +33,14 @@ export function MonthCalendar({ month, days, visitsByDay, today, pickedDay, pick
           <h2 className="text-lg font-semibold" aria-live="polite">
             {format(monthStart(month), "MMMM yyyy")}
           </h2>
-          {/* How many onboardings this month has. Opens the year overview (YearOverview.jsx). */}
+          {/* How many were onboarded this month (their account was created). Opens the year overview (YearOverview.jsx). */}
           <button
             type="button"
             onClick={onOpenOverview}
             title="See every month of the year"
             className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary tabular-nums outline-none hover:bg-primary/20 focus-visible:ring-2 focus-visible:ring-ring/50"
           >
-            {monthTotal} onboarding{monthTotal === 1 ? "" : "s"}
+            {monthTotal} onboarded
             <ChevronDown className="size-3.5" aria-hidden="true" />
           </button>
         </div>
@@ -246,7 +247,8 @@ function VisitChip({ visit, isPicked, onClick, className }) {
 // the onboarding stands now: "… · Updated later: now Ongoing on 10 Nov".
 function chipTitle(visit, name) {
   const going = (visit.assignedTo ?? []).map((person) => person.name).join(", ");
-  const parts = [formatTimeRange(visit.visitDate, visit.visitEndDate), name, visit.place !== name && visit.place, going && `Who goes: ${going}`];
+  const demo = visit.type === "demo" && [DEMO_MODES.find((option) => option.value === visit.mode)?.label, "demo", visit.lost ? "(lost)" : visit.done && "(done)"].filter(Boolean).join(" ");
+  const parts = [formatTimeRange(visit.visitDate, visit.visitEndDate), name, demo, visit.place !== name && visit.place, going && `${demo ? "Shown by" : "Who goes"}: ${going}`];
   if (isEarlierVisit(visit) && visit.now) {
     parts.push(`Updated later: now ${STATUSES[visit.now.status]?.label} on ${formatDate(visit.now.visitDate, "d MMM")}`);
   }

@@ -73,9 +73,35 @@ export const STATUSES = {
   },
 };
 
+// The steps a doctor or a pharmacy can be in. A pharmacy's demo is a record of its own (the Demo
+// pharmacies page), so Demo isn't one of its steps.
+export function statusesOf(type) {
+  if (type !== "pharmacy") return STATUSES;
+  const { demo, ...steps } = STATUSES;
+  return steps;
+}
+
 export const TYPES = {
   doctor: { label: "Doctor", plural: "Doctors", path: "/doctors", formTitle: "Doctor Onboarding Form" },
   pharmacy: { label: "Pharmacy", plural: "Pharmacies", path: "/pharmacies", formTitle: "Pharmacy Onboarding Form" },
+  demo: { label: "Demo", plural: "Demo pharmacies", path: "/demo-pharmacies", formTitle: "Pharmacy Demo Form" },
+};
+
+// Where a demo is shown.
+export const DEMO_MODES = [
+  { value: "onsite", label: "Onsite" },
+  { value: "online", label: "Online" },
+];
+
+// Where a demo is: by its day, seen from today; done (shown, the pharmacy hasn't decided yet);
+// onboarded (its onboarding was started); or lost (it isn't joining). The tabs of the demo page.
+export const DEMO_WHEN = {
+  today: { label: "Today", dot: "bg-status-setup", badge: "bg-status-setup-soft text-status-setup-ink" },
+  late: { label: "Late", dot: "bg-red-500", badge: "bg-red-500/10 text-red-600 dark:text-red-400" },
+  future: { label: "Future", dot: "bg-status-demo", badge: "bg-status-demo-soft text-status-demo-ink" },
+  done: { label: "Done", dot: "bg-status-implementation", badge: "bg-status-implementation-soft text-status-implementation-ink" },
+  onboarded: { label: "Onboarded", dot: "bg-status-ongoing", badge: "bg-status-ongoing-soft text-status-ongoing-ink" },
+  lost: { label: "Lost", dot: "bg-status-account", badge: "bg-status-account-soft text-status-account-ink" },
 };
 
 // The week starts on Saturday in Bangladesh.
@@ -142,5 +168,15 @@ export const FIELDS = {
     available: [11, "Opening Days & Time"],
     homeDelivery: [12, "Home Delivery"],
     paymentMethods: [13, "Payment Methods"],
+  },
+  demo: {
+    name: [1, "Pharmacy Name"],
+    ownerName: [2, "Owner Name"],
+    phone: [3, "Phone No"],
+    email: [4, "Email"],
+    address: [5, "Address"],
+    area: [6, "Area / Thana"],
+    district: [7, "District"],
+    mode: [8, "Onsite or Online"],
   },
 };

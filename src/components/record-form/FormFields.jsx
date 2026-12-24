@@ -1,7 +1,7 @@
 "use client";
 
 // The pieces of the doctor and pharmacy forms (used by RecordForm.jsx):
-//   DoctorFields, PharmacyFields   the numbered fields of each paper form, in order
+//   DoctorFields, PharmacyFields, DemoFields   the numbered fields of each paper form, in order
 //   NumberedField, RequiredLabel   how a field is shown
 //   ChoiceChips, DaysAndHours, TakaInput, StatusChoice   the special inputs
 
@@ -10,7 +10,7 @@ import { Controller } from "react-hook-form";
 import { TimeSelect } from "@/components/shared/TimeSelect";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { CONSULTATION_TYPES, DAYS, FIELDS, PAYMENT_METHODS, PHARMACY_TYPES, SLOT_DURATIONS, STATUSES } from "@/lib/constants";
+import { CONSULTATION_TYPES, DAYS, DEMO_MODES, FIELDS, PAYMENT_METHODS, PHARMACY_TYPES, SLOT_DURATIONS, statusesOf } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 const SELECT_CLASSES =
@@ -136,6 +136,40 @@ export function PharmacyFields({ register, control, errors }) {
   );
 }
 
+// A demo's short form: who the pharmacy is, and whether the demo is onsite or online. The rest of the
+// pharmacy's details are asked when its onboarding starts.
+export function DemoFields({ register, errors }) {
+  const f = FIELDS.demo;
+  return (
+    <>
+      <NumberedField field={f.name} id="name" wide error={errors.name}>
+        <Input id="name" placeholder="e.g. Rahman Pharmacy" {...register("name")} />
+      </NumberedField>
+      <NumberedField field={f.ownerName} id="ownerName" error={errors.ownerName}>
+        <Input id="ownerName" placeholder="e.g. Abdur Rahman" {...register("ownerName")} />
+      </NumberedField>
+      <NumberedField field={f.phone} id="phone" error={errors.phone}>
+        <Input id="phone" type="tel" inputMode="tel" placeholder="01811-223344" {...register("phone")} />
+      </NumberedField>
+      <NumberedField field={f.email} id="email" wide error={errors.email}>
+        <Input id="email" type="email" inputMode="email" placeholder="name@example.com" {...register("email")} />
+      </NumberedField>
+      <NumberedField field={f.address} id="address" wide error={errors.address}>
+        <Textarea id="address" rows={2} placeholder="House, road, area, city" {...register("address")} />
+      </NumberedField>
+      <NumberedField field={f.area} id="area" error={errors.area}>
+        <Input id="area" placeholder="e.g. Dhanmondi" {...register("area")} />
+      </NumberedField>
+      <NumberedField field={f.district} id="district" error={errors.district}>
+        <Input id="district" placeholder="e.g. Dhaka" {...register("district")} />
+      </NumberedField>
+      <NumberedField field={f.mode} group required wide error={errors.mode}>
+        <ChoiceChips name="mode" type="radio" options={DEMO_MODES} register={register} />
+      </NumberedField>
+    </>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Building blocks
 // ---------------------------------------------------------------------------
@@ -240,12 +274,12 @@ function TakaInput(props) {
 }
 
 // The status choices in one row without description hints (Implementation and Account Creation get larger width).
-export function StatusChoice({ register }) {
+export function StatusChoice({ type, register }) {
   return (
     <fieldset className="space-y-2 sm:col-span-2">
       <legend className="text-sm font-medium">Status</legend>
       <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:flex md:flex-nowrap">
-        {Object.entries(STATUSES).map(([value, status]) => (
+        {Object.entries(statusesOf(type)).map(([value, status]) => (
           <label
             key={value}
             className={cn(

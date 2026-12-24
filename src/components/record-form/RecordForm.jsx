@@ -1,8 +1,9 @@
 "use client";
 
-// The doctor and pharmacy onboarding forms, used for both new and edit:
-//   /doctors/new, /pharmacies/new           (?date=2026-10-21 pre-fills the visit date)
-//   /doctors/:id/edit, /pharmacies/:id/edit
+// The doctor and pharmacy onboarding forms and the demo form, used for both new and edit:
+//   /doctors/new, /pharmacies/new, /demo-pharmacies/new    (?date=2026-10-21 pre-fills the visit date)
+//   /doctors/:id/edit, /pharmacies/:id/edit, /demo-pharmacies/:id/edit
+//   /pharmacies/new?demo=…   "Start onboarding" on a demo: filled in with what the demo knows
 // The top part looks like the paper form (numbered fields); under it the visit date,
 // time and status decide where the form shows on the dashboard calendar.
 //
@@ -10,22 +11,23 @@
 // number and label to FIELDS in lib/constants.js, then add it to DoctorFields or
 // PharmacyFields in FormFields.jsx.
 
-import { use } from "react";
+import { use, useState } from "react";
 import Link from "next/link";
 import { io } from "next/cache";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { LoaderCircle, SearchX } from "lucide-react";
+import { LoaderCircle, SearchX, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { useUser } from "@/components/app-shell/useUser";
-import { DoctorFields, PharmacyFields, RequiredLabel, StatusChoice } from "@/components/record-form/FormFields";
+import { DemoFields, DoctorFields, PharmacyFields, RequiredLabel, StatusChoice } from "@/components/record-form/FormFields";
+import { AssignDialog } from "@/components/record-details/AssignDialog";
 import { EmptyState, FormField, PageHeader, PageSkeleton } from "@/components/shared/common";
 import { TimeSelect, movedEndTime } from "@/components/shared/TimeSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useRecord, useSaveRecord } from "@/lib/api";
+import { useAssignVisit, useRecord, useSaveRecord } from "@/lib/api";
 import { FIELDS, TYPES } from "@/lib/constants";
 import { dashboardLink, dayKey, dhakaDateTime, emailSummary, formatDate, formatPhone, formatTimeRange, toDateInput, toTimeInput } from "@/lib/format";
 
@@ -36,8 +38,32 @@ import { dashboardLink, dayKey, dhakaDateTime, emailSummary, formatDate, formatP
 // New form. Next.js keeps visited pages alive in the background,
 // so a different ?date= gets a fresh form (the `key`).
 export function NewRecordForm({ type }) {
-  const date = useSearchParams().get("date") ?? "";
+  const params = useSearchParams();
+  const date = params.get("date") ?? "";
+  const demoId = type === "pharmacy" ? params.get("demo") : null;
+  if (demoId) return <OnboardingFromDemo key={demoId} id={demoId} />;
   return <RecordForm key={date} type={type} visitDay={date} />;
+}
+
+// "Start onboarding" on a demo: the pharmacy form, starting with the demo's details.
+function OnboardingFromDemo({ id }) {
+  const { data: demo, isPending, isError } = useRecord("demo", id);
+  if (isPending) return <PageSkeleton />;
+  if (isError) return <EmptyState icon={SearchX} title="We couldn't find this demo" description="It may have been deleted." />;
+  if (demo.pharmacy) {
+    return (
+      <EmptyState
+        icon={SearchX}
+        title="This onboarding has already been started"
+        action={
+          <Button asChild>
+            <Link href={`/pharmacies/${demo.pharmacy}`}>Open the pharmacy</Link>
+          </Button>
+        }
+      />
+    );
+  }
+  return <RecordForm type="pharmacy" demo={demo} />;
 }
 
 // Edit a submitted form: load it first.
@@ -51,10 +77,17 @@ export function EditRecordForm({ type, id }) {
 // ---------------------------------------------------------------------------
 // The form
 // ---------------------------------------------------------------------------
-function RecordForm({ type, record, visitDay }) {
+// `demo`: the demo a new pharmacy form starts from.
+function RecordForm({ type, record, visitDay, demo }) {
   use(io()); // the default visit date is "today", worked out on every visit
   const router = useRouter();
   const save = useSaveRecord(type);
+  // A new demo: an admin can choose who shows it right here. It is saved like "Who goes" on any visit
+  // (so they are emailed), right after the demo itself.
+  const isDemo = type === "demo";
+  const assignVisit = useAssignVisit(type);
+  const [team, setTeam] = useState(null);
+  const [pickingTeam, setPickingTeam] = useState(false);
   // The form is saved under this person's name and phone (from their account), so there's nothing to type.
   const signedInUser = useUser();
   // Marketing people plan visits for today or later; an admin may also enter a visit that already happened.
@@ -68,17 +101,19 @@ function RecordForm({ type, record, visitDay }) {
     setValue,
     getValues,
     formState: { errors, isSubmitting },
-  } = useForm({ defaultValues: startingValues(type, record, visitDay, isAdmin) });
+  } = useForm({ defaultValues: startingValues(type, record, visitDay, isAdmin, demo) });
   const visitTime = useWatch({ control, name: "visitTime" }); // the end time is picked after it
+  const chosenDay = useWatch({ control, name: "visitDay" });
 
   const { path, formTitle, label } = TYPES[type];
   const isEditing = Boolean(record);
   const earliestDay = isAdmin ? undefined : dayKey(new Date()); // the date picker starts at today for marketing people
-  const backHref = isEditing ? `${path}/${record.id}` : path;
+  const backHref = isEditing ? `${path}/${record.id}` : demo ? `${TYPES.demo.path}/${demo.id}` : path;
   const marketingPerson = isEditing ? record.createdBy : signedInUser;
 
   async function onSubmit(formValues) {
     const values = toApiValues(type, formValues);
+    if (demo) values.demo = demo.id;
     try {
       const { data: saved, meta } = await save.mutateAsync({ id: record?.id, values });
       if (isEditing) {
@@ -89,6 +124,8 @@ function RecordForm({ type, record, visitDay }) {
         router.push(`${path}/${saved.id}`);
         return;
       }
+      if (isDemo && team) await saveTeam(saved);
+      setTeam(null);
       toast.success(`${saved.name || label} is on the calendar for ${formatDate(saved.visitDate, "EEE d MMM")}, ${formatTimeRange(saved.visitDate, saved.visitEndDate)}.`);
       // This page stays alive in the background; empty it so the next new form starts blank.
       reset(startingValues(type));
@@ -98,12 +135,33 @@ function RecordForm({ type, record, visitDay }) {
     }
   }
 
+  // The demo itself is already saved, so a problem here is only told; who shows it can be chosen again on its page.
+  async function saveTeam(saved) {
+    const assignees = team.map(({ email, name, teammate }) => (teammate ? { email } : { email, name }));
+    try {
+      const { meta } = await assignVisit.mutateAsync({ id: saved.id, day: dayKey(saved.visitDate), assignees });
+      const email = emailSummary(`Shown by ${team.map((person) => person.name).join(", ")}.`, meta?.email);
+      if (email.problem) toast.error(email.text, { duration: 10_000 });
+      else toast.success(email.text);
+    } catch (error) {
+      toast.error(`The demo is saved, but not who shows it: ${error.message}`, { duration: 10_000 });
+    }
+  }
+
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="mx-auto max-w-4xl space-y-6">
       <PageHeader
-        back={{ href: backHref, label: isEditing ? "Back to the form" : TYPES[type].plural }}
+        back={{ href: backHref, label: isEditing ? "Back to the form" : demo ? "Back to the demo" : TYPES[type].plural }}
         title={isEditing ? `Edit: ${record.name || label}` : `New ${label.toLowerCase()} form`}
-        description={isEditing ? "Change anything below, then save." : "Fill this in during or after your visit."}
+        description={
+          isEditing
+            ? "Change anything below, then save."
+            : isDemo
+              ? "Plan a demo for a new pharmacy: when, onsite or online, and who shows it."
+              : demo
+                ? "Filled in from the demo. Complete the rest and choose the first step."
+                : "Fill this in during or after your visit."
+        }
       />
 
       {/* Part 1: looks like the paper form, a title over a navy line, then the numbered fields. */}
@@ -126,6 +184,8 @@ function RecordForm({ type, record, visitDay }) {
           <div className="grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2">
             {type === "doctor" ? (
               <DoctorFields register={register} control={control} errors={errors} />
+            ) : isDemo ? (
+              <DemoFields register={register} errors={errors} />
             ) : (
               <PharmacyFields register={register} control={control} errors={errors} />
             )}
@@ -135,10 +195,10 @@ function RecordForm({ type, record, visitDay }) {
 
       {/* Part 2: when the visit is and how far along it is. This is what the calendar shows. */}
       <section className="rounded-xl border bg-card p-5 sm:p-6">
-        <h2 className="font-semibold">Visit and status</h2>
+        <h2 className="font-semibold">{isDemo ? "Demo date" : "Visit and status"}</h2>
         <p className="mt-1 text-sm text-muted-foreground">This is what shows on the calendar.</p>
         <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
-          <FormField id="visitDay" label="Visit date" error={errors.visitDay}>
+          <FormField id="visitDay" label={isDemo ? "Demo date" : "Visit date"} error={errors.visitDay}>
             <Input id="visitDay" type="date" min={earliestDay} {...register("visitDay")} />
           </FormField>
           {/* The start, and when the visit ends (optional): only later times, with how long it takes. */}
@@ -186,7 +246,23 @@ function RecordForm({ type, record, visitDay }) {
               />
             </FormField>
           </div>
-          <StatusChoice register={register} />
+          {!isDemo && <StatusChoice type={type} register={register} />}
+          {isDemo && !isEditing && isAdmin && (
+            <div className="space-y-2 sm:col-span-2">
+              <p className="text-sm font-medium">
+                Who shows the demo <span className="font-normal text-muted-foreground">(optional)</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => setPickingTeam(true)}
+                className="flex h-10 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 text-left text-sm transition-colors outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <Users className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">{team ? team.map((person) => person.name).join(", ") : "No one chosen yet"}</span>
+                <span className="shrink-0 text-xs font-semibold text-primary">{team ? "Change" : "Choose"}</span>
+              </button>
+            </div>
+          )}
           <FormField id="notes" label="Notes" hint="Anything the team should know, e.g. what was agreed." className="sm:col-span-2">
             <Textarea id="notes" rows={3} {...register("notes")} />
           </FormField>
@@ -200,9 +276,17 @@ function RecordForm({ type, record, visitDay }) {
         </Button>
         <Button type="submit" size="lg" disabled={isSubmitting}>
           {isSubmitting && <LoaderCircle className="animate-spin" />}
-          {isEditing ? "Save changes" : "Submit form"}
+          {isEditing ? "Save changes" : isDemo ? "Save demo" : "Submit form"}
         </Button>
       </div>
+      {pickingTeam && (
+        <AssignDialog
+          open
+          onOpenChange={setPickingTeam}
+          record={{ type, assignedTo: [] }}
+          pick={{ day: chosenDay || dayKey(new Date()), people: team, onPick: setTeam }}
+        />
+      )}
     </form>
   );
 }
@@ -213,9 +297,11 @@ function RecordForm({ type, record, visitDay }) {
 
 // What the form starts with: the saved record when editing, otherwise empty boxes,
 // with the visit on `visitDay` (from ?date=) or today, at 10:00. A past `visitDay` only counts
-// when the person may plan in the past (`canPlanPast`: admins).
-function startingValues(type, record, visitDay, canPlanPast = false) {
-  const text = (key) => record?.[key] ?? "";
+// when the person may plan in the past (`canPlanPast`: admins). `demo`: a new pharmacy form takes its
+// details over from the demo (but not its date and notes).
+function startingValues(type, record, visitDay, canPlanPast = false, demo = null) {
+  const known = record ?? demo;
+  const text = (key) => known?.[key] ?? "";
 
   const today = dayKey(new Date());
   let visitDate = today;
@@ -224,18 +310,23 @@ function startingValues(type, record, visitDay, canPlanPast = false) {
 
   const shared = {
     name: text("name"),
-    phone: record ? formatPhone(record.phone) : "",
+    phone: known ? formatPhone(known.phone) : "",
     email: text("email"),
     address: text("address"),
-    availableDays: record?.availableDays ?? [],
+    availableDays: known?.availableDays ?? [],
     availableFrom: text("availableFrom"),
     availableTo: text("availableTo"),
     visitDay: visitDate,
     visitTime: record ? toTimeInput(record.visitDate) : "10:00",
     visitEndTime: record?.visitEndDate ? toTimeInput(record.visitEndDate) : "", // "" = no end time
     status: record?.status ?? "account_creation", // a new onboarding starts with account creation
-    notes: text("notes"),
+    notes: record?.notes ?? "",
   };
+
+  if (type === "demo") {
+    const { availableDays, availableFrom, availableTo, status, ...demoValues } = shared;
+    return { ...demoValues, ownerName: text("ownerName"), area: text("area"), district: text("district"), mode: record?.mode ?? "" };
+  }
 
   if (type === "doctor") {
     const fee = (key) => record?.fees?.[key] ?? "";
@@ -252,16 +343,16 @@ function startingValues(type, record, visitDay, canPlanPast = false) {
 
   return {
     ...shared,
-    pharmacyType: record?.pharmacyType ?? "single",
+    pharmacyType: known?.pharmacyType ?? "single",
     ownerName: text("ownerName"),
     drugLicenseNo: text("drugLicenseNo"),
-    drugLicenseIssueDate: record?.drugLicenseIssueDate ? toDateInput(record.drugLicenseIssueDate) : "",
-    drugLicenseExpireDate: record?.drugLicenseExpireDate ? toDateInput(record.drugLicenseExpireDate) : "",
+    drugLicenseIssueDate: known?.drugLicenseIssueDate ? toDateInput(known.drugLicenseIssueDate) : "",
+    drugLicenseExpireDate: known?.drugLicenseExpireDate ? toDateInput(known.drugLicenseExpireDate) : "",
     tradeLicenseNo: text("tradeLicenseNo"),
     area: text("area"),
     district: text("district"),
-    homeDelivery: yesNoFromBoolean(record?.homeDelivery),
-    paymentMethods: record?.paymentMethods ?? [],
+    homeDelivery: yesNoFromBoolean(known?.homeDelivery),
+    paymentMethods: known?.paymentMethods ?? [],
   };
 }
 

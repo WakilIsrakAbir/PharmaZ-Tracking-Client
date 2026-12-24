@@ -4,6 +4,9 @@
 // Admins see every form, with who submitted it; marketing people see the forms they submitted or
 // were assigned to. The tabs, filters and page live in the address (?status=setup&page=2), so a
 // refresh or the back button returns to the same view, and it can be shared.
+//
+// /demo-pharmacies is the same list for the demos (type "demo", records of their own): its tabs are
+// Today, Late, Future, Done, Onboarded and Lost instead of the onboarding steps.
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -11,13 +14,16 @@ import { addDays } from "date-fns";
 import { ChevronRight, FilterX, Pill, Plus, Search, Stethoscope, TriangleAlert, X } from "lucide-react";
 
 import { useUser } from "@/components/app-shell/useUser";
+import { DemoDayBadge, DemoMode } from "@/components/record-details/DemoBadges";
+import { DemoLostButton } from "@/components/record-details/DemoLostButton";
+import { DemoDoneButton } from "@/components/record-details/DemoDoneButton";
 import { Avatar, EmptyState, PageHeader, Pagination, Select, StatusBadge, TypeIcon } from "@/components/shared/common";
 import { usePageSize } from "@/components/shared/usePageSize";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRecords, useUsers } from "@/lib/api";
-import { STATUSES, TYPES } from "@/lib/constants";
+import { DEMO_MODES, DEMO_WHEN, TYPES, statusesOf } from "@/lib/constants";
 import { countSteps, dayKey, dhakaDateTime, formatPhone, formatTimeRange, peopleLine, relativeDay } from "@/lib/format";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { useUrlParams } from "@/lib/useUrlParams";
@@ -31,25 +37,47 @@ const SORTS = [
   { value: "updated", label: "Last updated first" },
 ];
 
+// The demo list starts with what has waited longest: the late demos, then today's, then the coming ones.
+const DEMO_SORTS = [
+  { value: "", label: "Oldest demo first" },
+  { value: "visit_desc", label: "Newest demo first" },
+  ...SORTS.slice(2),
+];
+
 // The "Visit date" choices; visitRange() turns each one into days.
 const WHEN = [
   { value: "", label: "Any time" },
   { value: "today", label: "Today" },
   { value: "upcoming", label: "Upcoming" },
   { value: "past", label: "Past" },
+  { value: "custom", label: "Custom range" },
+];
+// In the demo list the tabs already say late, today, future or done.
+const DEMO_DATES = [
+  { value: "", label: "Any time" },
+  { value: "last7", label: "Last 7 days" },
+  { value: "next7", label: "Next 7 days" },
+  { value: "month", label: "This month" },
+  { value: "custom", label: "Custom range" },
 ];
 
 export function RecordList({ type }) {
+  const demo = type === "demo";
   const user = useUser();
   const isAdmin = user?.role === "admin";
   const { label, plural, path } = TYPES[type];
   const [params, setParams] = useUrlParams();
 
-  // The view, read from the address.
-  const status = params.get("status") ?? "";
+  // The view, read from the address. The open tab is a status, or in the demo list late / today / future.
+  const tabKey = demo ? "tab" : "status";
+  const tabNames = demo ? DEMO_WHEN : statusesOf(type);
+  const tab = Object.hasOwn(tabNames, params.get(tabKey) ?? "") ? params.get(tabKey) : ""; // an unknown tab in an old link: All
+  const mode = (demo && params.get("mode")) || "";
   const assignee = params.get("assigned") ?? "";
   const createdBy = params.get("by") ?? "";
   const when = params.get("when") ?? "";
+  const from = params.get("from") ?? "";
+  const to = params.get("to") ?? "";
   const sort = params.get("sort") ?? "";
   const page = Math.max(1, Number(params.get("page")) || 1);
   // As many rows as fit on the screen (no scrolling), unless a size was picked under Per page.
@@ -60,7 +88,7 @@ export function RecordList({ type }) {
   const [search, setSearch] = useState(params.get("q") ?? "");
   const query = useDebouncedValue(search.trim(), 300);
   const words = query.split(/\s+/).filter(Boolean);
-  const filtering = Boolean(query || assignee || createdBy || when); // something besides the tabs narrows the list
+  const filtering = Boolean(query || assignee || createdBy || when || mode); // something besides the tabs narrows the list
 
   // Changing a filter goes back to the first page.
   function change(changes) {
@@ -69,7 +97,7 @@ export function RecordList({ type }) {
 
   function clearFilters() {
     setSearch("");
-    change({ q: null, status: null, assigned: null, by: null, when: null });
+    change({ q: null, [tabKey]: null, assigned: null, by: null, when: null, from: null, to: null, mode: null });
   }
 
   function goToPage(next) {
@@ -80,11 +108,12 @@ export function RecordList({ type }) {
 
   const { data, isPending, isError, isFetching, refetch } = useRecords(type, {
     search: query,
-    status,
+    [demo ? "when" : "status"]: tab,
+    mode,
     assignee: assignee === "me" ? user?.id : assignee, // "me" is this person's own id
     createdBy: createdBy === "me" ? user?.id : createdBy,
-    ...visitRange(when),
-    sort,
+    ...visitRange(when, from, to),
+    sort: sort || (demo ? "visit_asc" : ""),
     page,
     limit,
   }, { enabled: limit !== null });
@@ -103,8 +132,13 @@ export function RecordList({ type }) {
   }, [meta, page, setParams]);
 
   const tabs = [{ value: "", label: "All", count: counts?.all }].concat(
-    Object.entries(STATUSES).map(([value, { label: statusLabel }]) => ({ value, label: statusLabel, count: counts?.[value] })),
+    Object.entries(tabNames).map(([value, { label: tabLabel, dot }]) => ({ value, label: tabLabel, dot, count: counts?.[value] })),
   );
+  const description = demo
+    ? "Demos for new pharmacies: when, onsite or online, and who shows them. Once it is shown, choose Onboard or Lost."
+    : isAdmin
+      ? `Every ${label.toLowerCase()} form the team has submitted, and where each one stands.`
+      : `The ${label.toLowerCase()} forms you submitted or were assigned to, and where each one stands.`;
 
   return (
     // The page reaches the very bottom of the screen (it takes over the page's bottom padding, under
@@ -115,15 +149,11 @@ export function RecordList({ type }) {
     <div className="-mb-6 flex min-h-[calc(100dvh-5rem)] flex-col gap-6 lg:-mb-8 lg:h-[calc(100dvh-2rem)] lg:min-h-0">
       <PageHeader
         title={plural}
-        description={
-          isAdmin
-            ? `Every ${label.toLowerCase()} form the team has submitted, and where each one stands.`
-            : `The ${label.toLowerCase()} forms you submitted or were assigned to, and where each one stands.`
-        }
+        description={description}
         actions={
           <Button asChild>
             <Link href={`${path}/new`}>
-              <Plus /> New {label.toLowerCase()} form
+              <Plus /> {demo ? "New demo" : `New ${label.toLowerCase()} form`}
             </Link>
           </Button>
         }
@@ -133,22 +163,22 @@ export function RecordList({ type }) {
       <section className="flex flex-1 flex-col overflow-clip rounded-t-xl border border-b-0 bg-card lg:min-h-0">
         {/* The status tabs and the search box */}
         <div className="flex flex-col gap-3 border-b p-3 lg:flex-row lg:items-center lg:justify-between">
-          <div role="tablist" aria-label="Status" className="flex flex-wrap gap-1">
-            {tabs.map((tab) => (
+          <div role="tablist" aria-label={demo ? "Demo date" : "Status"} className="flex flex-wrap gap-1">
+            {tabs.map(({ value, label: tabLabel, count, dot }) => (
               <button
-                key={tab.value || "all"}
+                key={value || "all"}
                 type="button"
                 role="tab"
-                aria-selected={status === tab.value}
-                onClick={() => change({ status: tab.value })}
+                aria-selected={tab === value}
+                onClick={() => change({ [tabKey]: value })}
                 className={cn(
                   "inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                  status === tab.value ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  tab === value ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
-                {tab.value && <span className={cn("size-2 rounded-full", STATUSES[tab.value].dot)} />}
-                {tab.label}
-                <span className="rounded-full bg-background px-1.5 text-xs tabular-nums">{tab.count ?? "–"}</span>
+                {dot && <span className={cn("size-2 rounded-full", dot)} />}
+                {tabLabel}
+                <span className="rounded-full bg-background px-1.5 text-xs tabular-nums">{count ?? "–"}</span>
               </button>
             ))}
           </div>
@@ -197,8 +227,19 @@ export function RecordList({ type }) {
           </div>
         </div>
 
-        {/* The filters: who, when, and the order */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-muted/30 px-3 py-2">
+        {/* The filters: who, when, and the order. On one line on large screens, where the drop-downs get
+            narrower to fit (demos have one more filter, so from a bit wider); a custom range needs more room, so it may take a second line. */}
+        <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-muted/30 px-3 py-2", when !== "custom" && (demo ? "min-[1360px]:flex-nowrap min-[1360px]:gap-x-3" : "xl:flex-nowrap xl:gap-x-3"))}>
+          {demo && (
+            <FilterSelect label="Where" value={mode} onChange={(value) => change({ mode: value })}>
+              <option value="">Onsite and online</option>
+              {DEMO_MODES.map((choice) => (
+                <option key={choice.value} value={choice.value}>
+                  {choice.label}
+                </option>
+              ))}
+            </FilterSelect>
+          )}
           <FilterSelect label="Assigned to" value={assignee} onChange={(value) => change({ assigned: value })}>
             <option value="">Anyone</option>
             <option value="none">No one yet</option>
@@ -212,22 +253,32 @@ export function RecordList({ type }) {
               <Teammates people={teammates} />
             </FilterSelect>
           )}
-          <FilterSelect label="Visit date" value={when} onChange={(value) => change({ when: value })}>
-            {WHEN.map((choice) => (
+          <FilterSelect
+            label={demo ? "Demo date" : "Visit date"}
+            value={when}
+            onChange={(value) => change(value === "custom" ? { when: value } : { when: value, from: null, to: null })}
+          >
+            {(demo ? DEMO_DATES : WHEN).map((choice) => (
               <option key={choice.value} value={choice.value}>
                 {choice.label}
               </option>
             ))}
           </FilterSelect>
+          {when === "custom" && (
+            <div className="flex flex-wrap items-center gap-2">
+              <DayInput label="From" value={from} max={to} onChange={(value) => change({ from: value })} />
+              <DayInput label="To" value={to} min={from} onChange={(value) => change({ to: value })} />
+            </div>
+          )}
           <FilterSelect label="Sort" value={sort} onChange={(value) => change({ sort: value })} neutral className="sm:ml-auto">
-            {SORTS.map((choice) => (
+            {(demo ? DEMO_SORTS : SORTS).map((choice) => (
               <option key={choice.value} value={choice.value}>
                 {choice.label}
               </option>
             ))}
           </FilterSelect>
-          {(filtering || status) && (
-            <Button variant="ghost" size="sm" onClick={clearFilters}>
+          {(filtering || tab) && (
+            <Button variant="ghost" size="sm" className="shrink-0" onClick={clearFilters}>
               <FilterX /> Clear
             </Button>
           )}
@@ -252,15 +303,15 @@ export function RecordList({ type }) {
           ) : records.length === 0 ? (
             <EmptyState
               className="m-3 border-none"
-              icon={filtering || status ? Search : type === "doctor" ? Stethoscope : Pill}
-              title={filtering || status ? "Nothing matches" : `No ${label.toLowerCase()} forms yet`}
+              icon={filtering || tab ? Search : type === "doctor" ? Stethoscope : Pill}
+              title={filtering || tab ? "Nothing matches" : demo ? "No demos yet" : `No ${label.toLowerCase()} forms yet`}
               description={
-                filtering || status
-                  ? "Try a different search, status or filters."
+                filtering || tab
+                  ? "Try a different search, tab or filters."
                   : `When ${isAdmin ? "someone submits" : "you submit"} a ${label.toLowerCase()} form, it shows up here and on the calendar.`
               }
               action={
-                filtering || status ? (
+                filtering || tab ? (
                   <Button variant="outline" onClick={clearFilters}>
                     <FilterX /> Clear filters
                   </Button>
@@ -276,12 +327,12 @@ export function RecordList({ type }) {
           ) : (
             // While another page or filter loads, the rows on screen fade a little instead of vanishing.
             <ul className={cn("divide-y transition-opacity", isFetching && "opacity-60")} aria-busy={isFetching}>
-              <li className={cn("hidden gap-4 bg-card px-4 py-2 text-xs font-semibold text-muted-foreground md:grid lg:sticky lg:top-0 lg:z-10", COLUMNS)}>
-                <span>{label}</span>
+              <li className={cn("hidden gap-4 bg-card px-4 py-2 text-xs font-semibold text-muted-foreground md:grid lg:sticky lg:top-0 lg:z-10", COLUMNS, demo && "md:pr-36")}>
+                <span>{demo ? "Pharmacy" : label}</span>
                 <span>Location</span>
-                <span>Assigned to</span>
-                <span>Date and time</span>
-                <span>Status</span>
+                <span>{demo ? "Who shows it" : "Assigned to"}</span>
+                <span>{demo ? "Demo date" : "Date and time"}</span>
+                <span>{demo ? "Demo" : "Status"}</span>
                 <span />
               </li>
               {records.map((record) => (
@@ -300,13 +351,18 @@ export function RecordList({ type }) {
 const COLUMNS = "md:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1.4fr)_10rem_9rem_1.5rem]";
 
 function RecordRow({ record, path, showSubmitter, words }) {
+  const demo = record.type === "demo";
+  // For a demo, who shows it: the people chosen for its current date.
+  const assigned = demo ? (record.visits.find((visit) => visit.current)?.assignedTo ?? []) : record.assignedTo;
   const people = peopleLine(record, { showSubmitter, showAssigned: false }); // the assigned have their own column
   const place = record.type === "doctor" ? record.chamberName || record.address || "—" : [record.area, record.district].filter(Boolean).join(", ") || record.address || "—";
   return (
-    <li>
+    // In the demo list, the next step (Mark done, then Onboard or Lost) is beside the link (under it on phones), 8rem
+    // wide with its margin: the column titles leave the same room on the right.
+    <li className={cn(demo && "md:flex md:items-center")}>
       <Link
         href={`${path}/${record.id}`}
-        className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors outline-none hover:bg-muted/40 focus-visible:bg-muted/40", COLUMNS)}
+        className={cn("grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors outline-none hover:bg-muted/40 focus-visible:bg-muted/40", COLUMNS)}
       >
         <div className="flex min-w-0 items-center gap-3">
           <Avatar name={record.name || "?"} className="size-10" />
@@ -323,6 +379,7 @@ function RecordRow({ record, path, showSubmitter, words }) {
               )}
             </div>
             <p className="text-sm whitespace-nowrap text-muted-foreground tabular-nums">{record.phone ? formatPhone(record.phone) : "—"}</p>
+            {demo && record.ownerName && <p className="text-xs text-muted-foreground wrap-break-word">Owner: {record.ownerName}</p>}
           </div>
         </div>
         <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:row-start-auto">
@@ -333,18 +390,43 @@ function RecordRow({ record, path, showSubmitter, words }) {
           {people && <p className="truncate text-xs text-muted-foreground">{people}</p>}
         </div>
         <div className="col-span-2 row-start-4 min-w-0 md:col-span-1 md:row-start-auto">
-          <AssignedCell people={record.assignedTo} />
+          <AssignedCell people={assigned} title={demo ? "Shown by" : "Assigned to"} />
         </div>
-        <p className="col-span-2 row-start-3 text-sm md:col-span-1 md:row-start-auto">
-          <span className="font-medium">{relativeDay(record.visitDate, new Date())}</span>
-          <span className="text-muted-foreground tabular-nums"> · {formatTimeRange(record.visitDate, record.visitEndDate)}</span>
-        </p>
+        <div className="col-span-2 row-start-3 text-sm md:col-span-1 md:row-start-auto">
+          <p>
+            <span className="font-medium">{relativeDay(record.visitDate, new Date())}</span>
+            <span className="text-muted-foreground tabular-nums"> · {formatTimeRange(record.visitDate, record.visitEndDate)}</span>
+          </p>
+          {demo && <DemoMode mode={record.mode} />}
+        </div>
         <div className="col-start-2 row-start-1 md:col-start-auto md:row-start-auto">
-          <StatusBadge status={record.status} steps={countSteps(record.implementationSteps)} />
+          {demo ? <DemoDayBadge demo={record} /> : <StatusBadge status={record.status} steps={countSteps(record.implementationSteps)} />}
         </div>
         <ChevronRight className="hidden size-4 text-muted-foreground md:block" aria-hidden="true" />
       </Link>
+      {demo && (
+        <div className="px-4 pb-3 empty:hidden md:flex md:w-32 md:shrink-0 md:justify-end md:pb-0 md:pl-0 md:empty:flex">
+          <DemoNextStep record={record} />
+        </div>
+      )}
     </li>
+  );
+}
+
+// What can be done next with a demo: mark it done; once done, Onboard or Lost; a lost one can be opened again.
+function DemoNextStep({ record }) {
+  if (record.pharmacy) return null;
+  if (record.lostAt) return <DemoLostButton record={record} className="w-full md:w-auto" />;
+  if (!record.demoDoneAt) return <DemoDoneButton record={record} className="w-full md:w-auto" />;
+  return (
+    <div className="flex w-full gap-2 md:w-24 md:flex-col md:gap-1 md:py-1.5">
+      <Button size="sm" className="flex-1 md:flex-none" asChild>
+        <Link href={`/pharmacies/new?demo=${record.id}`} aria-label={`Onboard ${record.name || "the pharmacy"}`}>
+          Onboard
+        </Link>
+      </Button>
+      <DemoLostButton record={record} className="flex-1 md:flex-none" />
+    </div>
   );
 }
 
@@ -366,11 +448,11 @@ function Marked({ text, words }) {
 
 // Who is assigned, as a small stack of avatars and the names; a dash when nobody is. On phones it sits
 // under the location and says "Assigned to"; on larger screens the column header says it.
-function AssignedCell({ people }) {
+function AssignedCell({ people, title }) {
   if (people.length === 0) return <span className="hidden text-sm text-muted-foreground md:block">—</span>;
   return (
     <div className="flex min-w-0 items-center gap-2 text-sm">
-      <span className="text-xs text-muted-foreground md:hidden">Assigned to</span>
+      <span className="text-xs text-muted-foreground md:hidden">{title}</span>
       <span className="flex shrink-0 -space-x-1.5">
         {people.slice(0, 3).map((person) => (
           <Avatar key={person.email} name={person.teammate ? person.name : "@"} className="size-6 text-[0.6rem] ring-2 ring-card" />
@@ -385,11 +467,32 @@ function AssignedCell({ people }) {
 // the sort order, which never narrows anything.
 function FilterSelect({ label, value, onChange, neutral = false, className, children }) {
   return (
-    <label className={cn("flex items-center gap-1.5 text-sm text-muted-foreground", className)}>
-      {label}
-      <Select compact active={!neutral && Boolean(value)} value={value} onChange={(event) => onChange(event.target.value)} aria-label={label}>
+    <label className={cn("flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground", className)}>
+      <span className="shrink-0 whitespace-nowrap">{label}</span>
+      <Select compact className="min-w-24 [&>select]:text-ellipsis" active={!neutral && Boolean(value)} value={value} onChange={(event) => onChange(event.target.value)} aria-label={label}>
         {children}
       </Select>
+    </label>
+  );
+}
+
+// One end of the custom range: a day, or nothing for no limit on that side.
+function DayInput({ label, value, min, max, onChange }) {
+  return (
+    <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
+      {label}
+      <input
+        type="date"
+        value={value}
+        min={min || undefined}
+        max={max || undefined}
+        onChange={(event) => onChange(event.target.value)}
+        aria-label={`${label} date`}
+        className={cn(
+          "h-8 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+          value && "border-primary/40 bg-primary/5 font-medium text-primary",
+        )}
+      />
     </label>
   );
 }
@@ -410,13 +513,19 @@ function Teammates({ people }) {
 }
 
 // The from/to Dhaka days of a "Visit date" choice, worked out when the list is asked for.
-function visitRange(when) {
+function visitRange(when, from, to) {
+  if (when === "custom") return { from, to };
   const today = dayKey(new Date());
+  const daysFromToday = (days) => dayKey(addDays(new Date(dhakaDateTime(today, "12:00")), days)); // from noon, safe to add days to
   if (when === "today") return { from: today, to: today };
   if (when === "upcoming") return { from: today }; // today and later
-  if (when === "past") {
-    const noon = new Date(dhakaDateTime(today, "12:00")); // a moment inside today, safe to take a day from
-    return { to: dayKey(addDays(noon, -1)) }; // up to yesterday
+  if (when === "past") return { to: daysFromToday(-1) }; // up to yesterday
+  if (when === "last7") return { from: daysFromToday(-6), to: today };
+  if (when === "next7") return { from: today, to: daysFromToday(6) };
+  if (when === "month") {
+    const [year, month] = today.split("-").map(Number);
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    return { from: `${today.slice(0, 7)}-01`, to: `${today.slice(0, 7)}-${lastDay}` };
   }
   return {};
 }

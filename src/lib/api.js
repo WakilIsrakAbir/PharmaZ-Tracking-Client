@@ -47,7 +47,8 @@ export async function api(path, { method = "GET", body, signal } = {}) {
   return payload;
 }
 
-const pathFor = (type) => (type === "doctor" ? "/doctors" : "/pharmacies");
+const PATHS = { doctor: "/doctors", pharmacy: "/pharmacies", demo: "/demos" };
+const pathFor = (type) => PATHS[type];
 
 // "?status=setup&page=2" from { status: "setup", page: 2, search: "" }: empty values are left out.
 function queryString(params) {
@@ -59,11 +60,12 @@ function queryString(params) {
 }
 
 // ---------------------------------------------------------------------------
-// Doctors and pharmacies (the onboarding forms)
+// Doctors and pharmacies (the onboarding forms), and demos (before an onboarding): `type` is one of PATHS
 // ---------------------------------------------------------------------------
 
 // One page of the list → { data: records, meta: { counts, page, limit, total, pages } }.
-// `params` are the API's filters: search, status, assignee, createdBy, from, to, sort, page, limit.
+// For demos, `counts` has the late / today / future / done / onboarded / lost numbers.
+// `params` are the API's filters: search, status (demos: when, mode), assignee, createdBy, from, to, sort, page, limit.
 // While a new page or filter loads, the previous answer stays on screen (no flash of empty list).
 // `enabled` is false while the list is still measuring how many rows fit (see usePageSize).
 export function useRecords(type, params = {}, { enabled = true } = {}) {
@@ -112,6 +114,12 @@ function useRecordMutation(type, request) {
       const record = payload?.data;
       if (record) queryClient.setQueryData(["record", type, record.id], record);
       queryClient.invalidateQueries({ queryKey: ["records", type] });
+      // A demo and the pharmacy started from it show each other.
+      const linked = { pharmacy: "demo", demo: "pharmacy" }[type];
+      if (linked) {
+        queryClient.invalidateQueries({ queryKey: ["records", linked] });
+        queryClient.invalidateQueries({ queryKey: ["record", linked] });
+      }
       queryClient.invalidateQueries({ queryKey: ["calendar"] });
       // A Support update can write a support call (see useUpdateStatus).
       queryClient.invalidateQueries({ queryKey: ["support-calls"] });
@@ -128,6 +136,14 @@ export const useSaveRecord = (type) =>
 // to the call log, linked to the record.
 export const useUpdateStatus = (type) =>
   useRecordMutation(type, ({ id, ...change }) => api(`${pathFor(type)}/${id}/status`, { method: "PATCH", body: change }));
+
+// { id, done }: the demo was shown (or not, after all).
+export const useMarkDemoDone = () =>
+  useRecordMutation("demo", ({ id, done }) => api(`/demos/${id}/done`, { method: "PATCH", body: { done } }));
+
+// { id, lost, reason }: the pharmacy isn't joining (or the demo is open again).
+export const useMarkDemoLost = () =>
+  useRecordMutation("demo", ({ id, ...body }) => api(`/demos/${id}/lost`, { method: "PATCH", body }));
 
 export const useDeleteRecord = (type) =>
   useRecordMutation(type, (id) => api(`${pathFor(type)}/${id}`, { method: "DELETE" }));

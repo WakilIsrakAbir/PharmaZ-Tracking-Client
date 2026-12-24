@@ -23,10 +23,11 @@ import {
 } from "@/components/dashboard/calendar";
 import { MonthCalendar } from "@/components/dashboard/MonthCalendar";
 import { YearOverview } from "@/components/dashboard/YearOverview";
+import { DemoMode } from "@/components/record-details/DemoBadges";
 import { RecordDetails } from "@/components/record-details/RecordDetails";
 import { StatusBadge, TypeIcon } from "@/components/shared/common";
 import { Button } from "@/components/ui/button";
-import { useCalendar } from "@/lib/api";
+import { useCalendar, useMonthCounts } from "@/lib/api";
 import { STATUSES } from "@/lib/constants";
 import {
   dayKey,
@@ -87,16 +88,9 @@ export function Dashboard() {
   const visitsToday = visits.filter(
     (visit) => visit?.visitDate && dayKey(visit.visitDate) === today,
   ).length;
-  // The onboardings with a visit this month (the grid also shows a few days of the months around it).
-  // A doctor or pharmacy with several visits this month counts once, like the year overview.
-  const visitsThisMonth = new Set(
-    visits
-      .filter((visit) => {
-        const key = visit?.visitDate ? dayKey(visit.visitDate) : "";
-        return key && key.startsWith(view.month);
-      })
-      .map((visit) => visit.id),
-  ).size;
+  // How many were onboarded this month, the same number as in the year overview.
+  const { data: months = [] } = useMonthCounts(Number(view.month.slice(0, 4)));
+  const onboardedThisMonth = months.find((entry) => entry.month === view.month)?.total ?? 0;
 
   // Opens a month from the year overview, on today when it's this month, else on the 1st.
   function showMonth(month) {
@@ -107,7 +101,7 @@ export function Dashboard() {
 
   return (
     <div className="space-y-2">
-      {/* The greeting and the two "New … form" buttons stay at the top while the page scrolls (under the
+      {/* The greeting and the "New …" buttons stay at the top while the page scrolls (under the
           top bar on phones). The strip has the page background and reaches the page edges, like the
           back link on other pages, so the calendar scrolling under it doesn't show through. */}
       <div className="sticky top-14 z-20 -mx-4 -mt-6 flex flex-col gap-4 bg-canvas/90 px-4 pt-6 pb-4 backdrop-blur-sm sm:-mx-6 sm:flex-row sm:items-end sm:justify-between sm:px-6 lg:top-0 lg:-mx-8 lg:-mt-8 lg:px-8 lg:pt-8">
@@ -153,7 +147,7 @@ export function Dashboard() {
             pickedVisitId={view.selected?.id}
             filter={view.filter}
             loading={isPending}
-            monthTotal={visitsThisMonth}
+            monthTotal={onboardedThisMonth}
             canPlanPast={isAdmin}
             onOpenOverview={() => setOverviewOpen(true)}
             onChangeMonth={(step) => {
@@ -314,6 +308,12 @@ function DayVisitRow({ visit, showSubmitter, onPick }) {
         {visit.place && visit.place !== visit.name && <p className="truncate text-sm text-muted-foreground">{visit.place}</p>}
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <StatusBadge status={visit.status} steps={visit.steps} />
+          {visit.type === "demo" && <DemoMode mode={visit.mode} />}
+          {visit.lost ? (
+            <span className="text-xs font-semibold text-status-account-ink">Lost</span>
+          ) : (
+            visit.done && <span className="text-xs font-semibold text-status-implementation-ink">Done</span>
+          )}
           {people && <span className="min-w-0 truncate text-xs text-muted-foreground">{people}</span>}
         </div>
         {earlier && visit.now && (
@@ -377,7 +377,7 @@ function findInHistory() {
   line.querySelector("button")?.focus({ preventScroll: true });
 }
 
-// The two buttons that start a new form, both alike so neither looks "selected".
+// The buttons that start a new form or plan a demo, all alike so neither looks "selected".
 // Each opens an empty form with the visit date already set to `day`.
 // They sit one under the other, full width; `inline` puts them side by side on wider screens.
 function NewFormButtons({ day, inline = false, className }) {
@@ -391,6 +391,11 @@ function NewFormButtons({ day, inline = false, className }) {
       <Button asChild>
         <Link href={`/pharmacies/new?date=${day}`}>
           <Plus /> New pharmacy form
+        </Link>
+      </Button>
+      <Button asChild>
+        <Link href={`/demo-pharmacies/new?date=${day}`}>
+          <Plus /> New demo
         </Link>
       </Button>
     </div>

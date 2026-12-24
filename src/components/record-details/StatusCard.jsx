@@ -1,6 +1,7 @@
 "use client";
 
 // Section 2 of a form's details, the part you can change:
+//   For a demo there is no status to pick: its date, onsite or online, who shows it and a note.
 //   StatusUpdate         new status, next visit, a note, and the implementation steps (with the
 //                        Support status: the problem and description, saved as a support call)
 //   ImplementationSteps  the checklist shown while the status is Implementation
@@ -16,8 +17,9 @@ import { toast } from "sonner";
 import { useUser } from "@/components/app-shell/useUser";
 import { AssignDialog } from "@/components/record-details/AssignDialog";
 import { DeleteUpdateDialog } from "@/components/record-details/DeleteUpdateDialog";
+import { DemoMode } from "@/components/record-details/DemoBadges";
 import { EditCallDialog } from "@/components/record-details/EditCallDialog";
-import { madeAt, madeBy, statusLabel, typedNote, visitWhen } from "@/components/record-details/updates";
+import { demoLine, madeAt, madeBy, statusLabel, typedNote, visitWhen } from "@/components/record-details/updates";
 import { CallStatusBadge } from "@/components/shared/common";
 import { TimeSelect, movedEndTime } from "@/components/shared/TimeSelect";
 import { Button } from "@/components/ui/button";
@@ -25,7 +27,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useUpdateStatus } from "@/lib/api";
-import { STATUSES } from "@/lib/constants";
+import { DEMO_MODES, STATUSES, statusesOf } from "@/lib/constants";
 import { countSteps, dayKey, dhakaDateTime, emailSummary, formatDate, toDateInput, toTimeInput } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -56,10 +58,10 @@ export function StatusCard({ record, editHref, highlightDay }) {
   );
 
   return (
-    <Card title="Status" action={editButton}>
+    <Card title={record.type === "demo" ? "Demo" : "Status"} action={editButton}>
       {/* The `key` gives a fresh form after every saved change. */}
       <StatusUpdate key={record.updatedAt} record={record} />
-      <CardPart title="History">
+      <CardPart title={record.type === "demo" ? "Demo history" : "History"}>
         {/* A fresh list (folded or not) for each marked day. */}
         <History key={highlightDay ?? ""} record={record} highlightDay={highlightDay} />
       </CardPart>
@@ -86,6 +88,8 @@ function StatusUpdate({ record }) {
   const isAdmin = useUser()?.role === "admin";
   const earliestDay = isAdmin ? undefined : dayKey(new Date());
   const [status, setStatus] = useState(record.status);
+  const isDemo = record.type === "demo";
+  const [mode, setMode] = useState(record.mode ?? null); // a demo's: onsite or online
   const [day, setDay] = useState(toDateInput(record.visitDate));
   const [time, setTime] = useState(toTimeInput(record.visitDate));
   const [endTime, setEndTime] = useState(record.visitEndDate ? toTimeInput(record.visitEndDate) : ""); // "" = no end time
@@ -109,11 +113,12 @@ function StatusUpdate({ record }) {
   const dateChanged = visitDate !== new Date(record.visitDate).toISOString();
   const endChanged = visitEndDate !== (record.visitEndDate ? new Date(record.visitEndDate).toISOString() : null);
   const stepsChanged = JSON.stringify(stepsToSave(steps)) !== JSON.stringify(stepsToSave(savedSteps));
+  const modeChanged = isDemo && mode !== (record.mode ?? null);
   const isSupport = status === "support";
   const hasNote = !isSupport && note.trim() !== ""; // with Support, the problem and description take the note's place
   const hasSupport = isSupport && (problem.trim() !== "" || description.trim() !== "");
   const teamChanged = isAdmin && teamKey(team) !== teamKey(savedTeam);
-  const canSave = Boolean(day) && (statusChanged || dateChanged || endChanged || stepsChanged || hasNote || hasSupport || teamChanged) && !updateStatus.isPending;
+  const canSave = Boolean(day) && (statusChanged || modeChanged || dateChanged || endChanged || stepsChanged || hasNote || hasSupport || teamChanged) && !updateStatus.isPending;
 
   // A new start time takes the end time along, so the visit keeps its length.
   function changeStartTime(next) {
@@ -122,12 +127,13 @@ function StatusUpdate({ record }) {
   }
 
   // Only the days the steps were done, or only who goes, changed: the API adds no history line for that.
-  const visitSame = !statusChanged && !dateChanged && !endChanged && !hasNote && !hasSupport;
+  const visitSame = !statusChanged && !modeChanged && !dateChanged && !endChanged && !hasNote && !hasSupport;
   const onlyStepDays = visitSame && !teamChanged && stepsChanged && sameSteps(withoutDays(steps), withoutDays(savedSteps));
   const onlyTeam = visitSame && !stepsChanged && teamChanged;
 
   async function save() {
     const change = { id: record.id, status, visitDate, visitEndDate, note: isSupport ? "" : note.trim() };
+    if (isDemo && mode) change.mode = mode;
     if (hasSupport) change.supportCall = { problemTitle: problem.trim(), description: description.trim(), status: solved ? "resolved" : "open" };
     if (stepsChanged) change.implementationSteps = stepsToSave(steps);
     // An admin always says who goes on the visit being saved ([] for nobody).
@@ -142,7 +148,7 @@ function StatusUpdate({ record }) {
         : onlyStepDays
           ? "Step dates saved."
           : onlyTeam
-            ? "Who goes saved."
+            ? isDemo ? "Who shows the demo saved." : "Who goes saved."
             : "Update saved.";
       const email = emailSummary(saved, meta?.email);
       if (email.problem) toast.error(email.text, { duration: 10_000 });
@@ -155,13 +161,13 @@ function StatusUpdate({ record }) {
   return (
     <div className="space-y-3 rounded-lg border border-ring/40 bg-secondary/60 p-3 sm:p-4">
       <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-primary uppercase">
-        <PencilLine className="size-3.5" aria-hidden="true" /> Update after each visit
+        <PencilLine className="size-3.5" aria-hidden="true" /> {isDemo ? "Change the demo" : "Update after each visit"}
       </p>
-      <StatusPicker value={status} onChange={setStatus} />
+      {isDemo ? <ModePicker value={mode} onChange={setMode} /> : <StatusPicker type={record.type} value={status} onChange={setStatus} />}
       {/* When: the day, then the start and (optional) end time side by side. */}
       <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
         <label htmlFor={`visit-day-${record.id}`} className="col-span-2 text-xs font-medium text-muted-foreground">
-          Visit date
+          {isDemo ? "Demo date" : "Visit date"}
         </label>
         <Input
           id={`visit-day-${record.id}`}
@@ -183,7 +189,7 @@ function StatusUpdate({ record }) {
       {/* Admins: who goes on this visit, chosen in the Assign dialog (nothing is saved until Save update). */}
       {isAdmin && (
         <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground">Who goes</p>
+          <p className="text-xs font-medium text-muted-foreground">{isDemo ? "Who shows the demo" : "Who goes"}</p>
           <button
             type="button"
             onClick={() => setPickingTeam(true)}
@@ -212,7 +218,7 @@ function StatusUpdate({ record }) {
         <Textarea
           rows={2}
           className="bg-background"
-          placeholder="Add a note (optional), e.g. Training done"
+          placeholder={isDemo ? "Add a note (optional), e.g. Asked for a price" : "Add a note (optional), e.g. Training done"}
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
@@ -281,11 +287,34 @@ const teamKey = (people) => (people ?? []).map((person) => person.email).sort().
 const teamLabel = (people) => (people?.length ? people.map((person) => person.name).join(", ") : "No one chosen yet");
 const sameSteps = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// The five statuses as buttons that wrap evenly (3 + 2 in the panel). The chosen one is filled in.
-function StatusPicker({ value, onChange }) {
+// A demo: onsite or online.
+function ModePicker({ value, onChange }) {
+  return (
+    <div role="radiogroup" aria-label="Onsite or online" className="grid grid-cols-2 gap-1.5">
+      {DEMO_MODES.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          role="radio"
+          aria-checked={value === option.value}
+          onClick={() => onChange(option.value)}
+          className={cn(
+            "rounded-lg border px-3 py-2 text-xs font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+            value === option.value ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// The steps as buttons that wrap evenly. The chosen one is filled in.
+function StatusPicker({ type, value, onChange }) {
   return (
     <div role="radiogroup" aria-label="Status" className="flex flex-wrap gap-1.5">
-      {Object.entries(STATUSES).map(([status, { label, dot }]) => {
+      {Object.entries(statusesOf(type)).map(([status, { label, dot }]) => {
         const isChosen = value === status;
         return (
           <button
@@ -477,6 +506,9 @@ function StepDay({ step, onChange }) {
 const HISTORY_PREVIEW = 2;
 
 function History({ record, highlightDay }) {
+  // A demo's history is its own: planned, moved, done; with onsite or online and who shows it that day.
+  const isDemo = record.type === "demo";
+  const shownBy = (entry) => (record.visits?.find((visit) => visit.day === dayKey(entry.visitDate))?.assignedTo ?? []).map((person) => person.name).join(", ");
   const isAdmin = useUser()?.role === "admin";
   const newestFirst = [...record.history].reverse();
   const marked = (entry) => Boolean(highlightDay) && dayKey(entry.visitDate) === highlightDay;
@@ -501,13 +533,15 @@ function History({ record, highlightDay }) {
               <div className={cn("flex items-start gap-2", isMarked && "-mx-2 -my-1.5 rounded-lg bg-status-setup-soft px-2 py-1.5 ring-1 ring-status-setup/40")}>
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                    <span className="font-semibold">{statusLabel(entry.status)}</span>
+                    <span className="font-semibold">{isDemo ? demoLine(entry) : statusLabel(entry.status)}</span>
+                    {isDemo && <DemoMode mode={entry.mode} />}
                     {index === 0 && (
                       <span className="rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-semibold tracking-wide text-primary uppercase">Now</span>
                     )}
                     {isMarked && <span className="sr-only">(the visit opened from the calendar)</span>}
                   </p>
-                  <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">Visit {visitWhen(entry)}</p>
+                  <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">{isDemo ? "Demo" : "Visit"} {visitWhen(entry)}</p>
+                  {isDemo && shownBy(entry) && <p className="mt-0.5 text-sm text-muted-foreground">Shown by {shownBy(entry)}</p>}
                   {entry.steps && (
                     <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-status-implementation-ink">
                       <ListChecks className="size-3.5" aria-hidden="true" /> {entry.steps.done} of {entry.steps.total} steps done

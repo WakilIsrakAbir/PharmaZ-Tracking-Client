@@ -49,6 +49,7 @@ function AssignForm({ record, visit, pick, onDone }) {
   const assign = useAssign(record.type);
   const assignVisit = useAssignVisit(record.type);
   const saving = assign.isPending || assignVisit.isPending;
+  const goes = record.type === "demo" ? "shows the demo" : "goes";
   const day = pick?.day ?? visit?.day ?? null; // choosing for one visit
   const start = pick ? (pick.people ?? []) : visit ? visit.assignedTo : record.assignedTo;
   // The chosen people, by email address: teammates ticked in the list (their name comes from their
@@ -187,7 +188,7 @@ function AssignForm({ record, visit, pick, onDone }) {
   return (
     <div className="grid gap-5">
       <DialogHeader>
-        <DialogTitle>{day ? `Who goes on ${dayLabel(day)}?` : "Onboarding team"}</DialogTitle>
+        <DialogTitle>{day ? `Who ${goes} on ${dayLabel(day)}?` : "Onboarding team"}</DialogTitle>
         <DialogDescription>
           {day
             ? `${visitLine}Only the people ticked go on this visit. Teammates see it on their calendar; people outside the team only get the email. Each person newly going is emailed (not for a visit that is over).`

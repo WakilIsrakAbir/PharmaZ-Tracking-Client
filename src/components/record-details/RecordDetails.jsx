@@ -8,6 +8,7 @@
 //   DetailsCard  read only: name and status, visit and place, phone and notes (below)
 //   StatusCard   the part you can change (status, next visit, note, implementation steps),
 //                then the history, then who submitted the form (StatusCard.jsx)
+//   DemoCard     a pharmacy's demo, a record of its own: read only, with a link to it (below)
 //   FormCard     all the numbered fields of the paper form (full page only, below)
 // No separate list of visits or support calls: the history (StatusCard) already has every visit and
 // the support given at it, and the support box there can be edited. Who goes on an earlier visit is
@@ -16,17 +17,20 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ExternalLink, LoaderCircle, Mail, MapPin, MessageCircle, Pencil, Phone, SearchX, StickyNote, Trash2, UserPlus, Users } from "lucide-react";
+import { ArrowRight, CalendarDays, ExternalLink, LoaderCircle, Mail, MapPin, MessageCircle, Pencil, Phone, Presentation, SearchX, StickyNote, Trash2, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { useUser } from "@/components/app-shell/useUser";
 import { AssignDialog } from "@/components/record-details/AssignDialog";
+import { DemoDayBadge, DemoMode } from "@/components/record-details/DemoBadges";
+import { DemoLostButton } from "@/components/record-details/DemoLostButton";
+import { DemoDoneButton } from "@/components/record-details/DemoDoneButton";
 import { Card, StatusCard } from "@/components/record-details/StatusCard";
 import { Avatar, ConfirmDialog, EmptyState, PageHeader, StatusBadge, TypeBadge } from "@/components/shared/common";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDeleteRecord, useRecord } from "@/lib/api";
-import { CONSULTATION_TYPES, FIELDS, PAYMENT_METHODS, STATUSES, TYPES } from "@/lib/constants";
+import { CONSULTATION_TYPES, DEMO_MODES, FIELDS, PAYMENT_METHODS, STATUSES, TYPES } from "@/lib/constants";
 import { countSteps, dashboardLink, daysAway, formatAvailability, formatDate, formatDuration, formatPhone, formatTaka, formatTimeRange, whatsappNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +48,7 @@ export function RecordDetails({ type, id, layout = "page", highlightDay = null, 
     return (
       <div className="space-y-3">
         <DetailsCard record={record} visitDay={visitDay} />
+        {record.demo && <DemoCard id={record.demo} />}
         <StatusCard record={record} editHref={`${TYPES[type].path}/${record.id}/edit`} highlightDay={highlightDay} />
       </div>
     );
@@ -55,6 +60,7 @@ export function RecordDetails({ type, id, layout = "page", highlightDay = null, 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           <DetailsCard record={record} />
+          {record.demo && <DemoCard id={record.demo} />}
           <FormCard record={record} />
         </div>
         {/* Below the fixed header (back link, title and buttons) at the top of the screen. */}
@@ -125,7 +131,9 @@ function DetailsCard({ record, visitDay }) {
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(record.address)}`;
   const isAdmin = useUser()?.role === "admin";
   const [assigning, setAssigning] = useState(false);
-  const visit = visitDay ? record.visits?.find((item) => item.day === visitDay) : null;
+  const isDemo = record.type === "demo";
+  // A demo always says who shows it, also on its own page.
+  const visit = record.visits?.find((item) => (visitDay ? item.day === visitDay : isDemo && item.current)) ?? null;
 
   return (
     <section aria-label="Details" className="@container divide-y overflow-hidden rounded-xl border bg-card">
@@ -138,7 +146,7 @@ function DetailsCard({ record, visitDay }) {
             <div className="flex items-start justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
                 <TypeBadge type={record.type} />
-                <StatusBadge status={record.status} steps={countSteps(record.implementationSteps)} />
+                {isDemo ? <DemoDayBadge demo={record} /> : <StatusBadge status={record.status} steps={countSteps(record.implementationSteps)} />}
               </div>
               {/* Only admins choose the onboarding team (AssignDialog.jsx); who goes on a visit is chosen
                   in Who goes. Filled in the brand color, so it reads as the main action on this card. */}
@@ -192,6 +200,50 @@ function DetailsCard({ record, visitDay }) {
             )}
           </span>
         </Row>
+        {/* Onsite or online, whether it was shown, and the next step: the pharmacy's onboarding. */}
+        {isDemo && (
+          <Row icon={Presentation} label="Demo">
+            <p>{labelOf(DEMO_MODES, record.mode) || <span className="font-normal text-muted-foreground">Onsite or online: not known</span>}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {record.demoDoneAt ? (
+                <span>
+                  Done {formatDate(record.demoDoneAt, "d MMM yyyy")}
+                  {record.demoDoneBy && <span className="font-normal text-muted-foreground"> · marked by {record.demoDoneBy.name}</span>}
+                </span>
+              ) : (
+                <span className="font-normal text-muted-foreground">Not shown yet</span>
+              )}
+              <DemoDoneButton record={record} />
+            </div>
+            {record.lostAt && !record.pharmacy && (
+              <p>
+                Lost {formatDate(record.lostAt, "d MMM yyyy")}
+                <span className="font-normal text-muted-foreground">
+                  {record.lostBy && ` · marked by ${record.lostBy.name}`}
+                  {record.lostReason && ` · ${record.lostReason}`}
+                </span>
+              </p>
+            )}
+            <div className="mt-2 flex flex-wrap gap-2">
+              {record.pharmacy ? (
+                <Button size="sm" variant="outline" asChild>
+                  <Link href={`/pharmacies/${record.pharmacy}`}>
+                    Open the pharmacy <ArrowRight />
+                  </Link>
+                </Button>
+              ) : (
+                !record.lostAt && (
+                  <Button size="sm" asChild>
+                    <Link href={`/pharmacies/new?demo=${record.id}`}>
+                      Onboard <ArrowRight />
+                    </Link>
+                  </Button>
+                )
+              )}
+              <DemoLostButton record={record} />
+            </div>
+          </Row>
+        )}
         <Row icon={MapPin} label="Location">
           {record.chamberName && (
             <span className="block">
@@ -256,6 +308,38 @@ function DetailsCard({ record, visitDay }) {
   );
 }
 
+// A pharmacy's demo, apart from its onboarding: when it was, onsite or online, who showed it and
+// whether it is done. Its history and changes are on the demo's own page. Nothing when this person
+// may not see the demo.
+function DemoCard({ id }) {
+  const { data: demo } = useRecord("demo", id);
+  if (!demo) return null;
+  const shownBy = demo.visits.find((visit) => visit.current)?.assignedTo ?? [];
+  return (
+    <Card
+      title="Demo"
+      action={
+        <Button variant="outline" size="sm" asChild>
+          <Link href={`${TYPES.demo.path}/${demo.id}`}>
+            Open the demo <ArrowRight />
+          </Link>
+        </Button>
+      }
+    >
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <span className="font-medium tabular-nums">
+          {formatDate(demo.visitDate, "EEE d MMM yyyy")}, {formatTimeRange(demo.visitDate, demo.visitEndDate)}
+        </span>
+        <DemoMode mode={demo.mode} />
+      </p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {shownBy.length ? `Shown by ${shownBy.map((person) => person.name).join(", ")}` : "No one was chosen to show it"}
+        {demo.demoDoneAt ? ` · Done ${formatDate(demo.demoDoneAt, "d MMM")}` : " · Not marked done"}
+      </p>
+    </Card>
+  );
+}
+
 // Who goes on one visit, in a tinted box at the top of the details:
 //   WHO GOES · TUE 17 NOV, 10:00 AM              [Assign for this visit]
 //   (RK) Rafi Karim   01711-234567
@@ -263,15 +347,16 @@ function DetailsCard({ record, visitDay }) {
 function WhoGoes({ record, visit, isAdmin }) {
   const [assigning, setAssigning] = useState(false);
   const chosen = visit.assignedTo.length > 0;
+  const isDemo = record.type === "demo";
   return (
-    <section aria-label="Who goes on this visit" className="mt-4 rounded-lg border border-ring/30 bg-secondary/50 p-3">
+    <section aria-label={isDemo ? "Who shows the demo" : "Who goes on this visit"} className="mt-4 rounded-lg border border-ring/30 bg-secondary/50 p-3">
       <div className="flex items-start justify-between gap-2">
         <h4 className="pt-1.5 text-xs font-semibold tracking-wide text-primary uppercase">
-          Who goes · <span className="tabular-nums">{formatDate(visit.visitDate, "EEE d MMM")}, {formatTimeRange(visit.visitDate, visit.visitEndDate)}</span>
+          {isDemo ? "Who shows the demo" : "Who goes"} · <span className="tabular-nums">{formatDate(visit.visitDate, "EEE d MMM")}, {formatTimeRange(visit.visitDate, visit.visitEndDate)}</span>
         </h4>
         {isAdmin && (
           <Button size="sm" variant="outline" className="shrink-0 bg-background" onClick={() => setAssigning(true)}>
-            <UserPlus /> {chosen ? "Change" : "Assign for this visit"}
+            <UserPlus /> {chosen ? "Change" : isDemo ? "Assign" : "Assign for this visit"}
           </Button>
         )}
       </div>
@@ -284,7 +369,7 @@ function WhoGoes({ record, visit, isAdmin }) {
           ))}
         </ul>
       ) : (
-        <p className="mt-2 text-sm text-muted-foreground">{isAdmin ? "No one chosen for this visit yet." : "No one chosen yet. An admin chooses who goes."}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{isAdmin ? "No one chosen yet." : `No one chosen yet. An admin chooses who ${isDemo ? "shows it" : "goes"}.`}</p>
       )}
       {isAdmin && <AssignDialog open={assigning} onOpenChange={setAssigning} record={record} visit={visit} />}
     </section>
@@ -337,14 +422,14 @@ function subtitleOf(record) {
     if (record.ownerName) parts.push(`Owner: ${record.ownerName}`);
     return parts.join(" · ");
   }
-  return "";
+  return record.type === "demo" && record.ownerName ? `Owner: ${record.ownerName}` : "";
 }
 
 // ---------------------------------------------------------------------------
 // Full page only: every numbered field, as on the paper form
 // ---------------------------------------------------------------------------
 function FormCard({ record }) {
-  const rows = record.type === "doctor" ? doctorRows(record) : pharmacyRows(record);
+  const rows = { doctor: doctorRows, pharmacy: pharmacyRows, demo: demoRows }[record.type](record);
   return (
     <Card title={TYPES[record.type].formTitle}>
       <dl className="divide-y">
@@ -391,6 +476,20 @@ function doctorRows(record) {
     row(f.reportView, formatTaka(record.fees?.reportView)),
     row(f.secondVisit, formatTaka(record.fees?.secondVisit)),
     row(f.afterOneMonth, formatTaka(record.fees?.afterOneMonth)),
+  ];
+}
+
+function demoRows(record) {
+  const f = FIELDS.demo;
+  return [
+    row(f.name, record.name),
+    row(f.ownerName, record.ownerName),
+    row(f.phone, formatPhone(record.phone)),
+    row(f.email, record.email),
+    row(f.address, record.address),
+    row(f.area, record.area),
+    row(f.district, record.district),
+    row(f.mode, labelOf(DEMO_MODES, record.mode)),
   ];
 }
 

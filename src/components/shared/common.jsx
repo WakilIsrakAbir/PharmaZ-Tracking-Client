@@ -10,7 +10,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, LoaderCircle, Pill, Stethoscope, WifiOff } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, LoaderCircle, Pill, Presentation, Stethoscope, WifiOff } from "lucide-react";
 
 import {
   AlertDialog,
@@ -161,9 +161,9 @@ export function CallStatusBadge({ status, className }) {
   );
 }
 
-// A stethoscope for doctors, a pill for pharmacies.
+// A stethoscope for doctors, a pill for pharmacies, a presentation screen for demos.
 export function TypeIcon({ type, className }) {
-  const Icon = type === "doctor" ? Stethoscope : Pill;
+  const Icon = { doctor: Stethoscope, demo: Presentation }[type] ?? Pill;
   return <Icon className={cn("size-4", className)} aria-hidden="true" />;
 }
 

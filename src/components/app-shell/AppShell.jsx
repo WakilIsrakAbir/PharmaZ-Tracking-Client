@@ -9,7 +9,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronsUpDown, ClipboardList, Headset, LayoutDashboard, LogOut, Menu as MenuIcon, PhoneIncoming, PhoneOutgoing, Pill, Stethoscope, UserRound, Users } from "lucide-react";
+import { ChevronsUpDown, ClipboardList, Headset, LayoutDashboard, LogOut, Menu as MenuIcon, PhoneIncoming, PhoneOutgoing, Pill, Presentation, Stethoscope, UserRound, Users } from "lucide-react";
 
 import { toggleSidebar, useSidebarCollapsed } from "@/components/app-shell/useSidebar";
 import { UserContext, useUser } from "@/components/app-shell/useUser";
@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils";
 // the call log for admins and the support team, and the Team page for admins.
 const MENU = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard, roles: ONBOARDING_ROLES },
+  { href: "/demo-pharmacies", label: "Demo pharmacies", icon: Presentation, roles: ONBOARDING_ROLES },
   { href: "/doctors", label: "Doctors", icon: Stethoscope, roles: ONBOARDING_ROLES },
   { href: "/pharmacies", label: "Pharmacies", icon: Pill, roles: ONBOARDING_ROLES },
   { href: "/support-calls/new", label: "Support call", icon: PhoneIncoming, roles: SUPPORT_ROLES },
