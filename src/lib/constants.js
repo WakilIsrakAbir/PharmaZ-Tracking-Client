@@ -43,13 +43,6 @@ export const STATUSES = {
     badge: "bg-status-demo-soft text-status-demo-ink",
     chip: "bg-status-demo-soft text-status-demo-ink border-status-demo",
   },
-  ongoing: {
-    label: "Ongoing",
-    hint: "Talks have started",
-    dot: "bg-status-ongoing",
-    badge: "bg-status-ongoing-soft text-status-ongoing-ink",
-    chip: "bg-status-ongoing-soft text-status-ongoing-ink border-status-ongoing",
-  },
   setup: {
     label: "Setup",
     hint: "Profile and slots being set up",
@@ -100,7 +93,7 @@ export const DEMO_WHEN = {
   late: { label: "Late", dot: "bg-red-500", badge: "bg-red-500/10 text-red-600 dark:text-red-400" },
   future: { label: "Future", dot: "bg-status-demo", badge: "bg-status-demo-soft text-status-demo-ink" },
   done: { label: "Done", dot: "bg-status-implementation", badge: "bg-status-implementation-soft text-status-implementation-ink" },
-  onboarded: { label: "Onboarded", dot: "bg-status-ongoing", badge: "bg-status-ongoing-soft text-status-ongoing-ink" },
+  onboarded: { label: "Onboarded", dot: "bg-status-onboarded", badge: "bg-status-onboarded-soft text-status-onboarded-ink" },
   lost: { label: "Lost", dot: "bg-status-account", badge: "bg-status-account-soft text-status-account-ink" },
 };
 

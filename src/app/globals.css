@@ -53,9 +53,9 @@
   --color-status-demo: var(--status-demo);
   --color-status-demo-soft: var(--status-demo-soft);
   --color-status-demo-ink: var(--status-demo-ink);
-  --color-status-ongoing: var(--status-ongoing);
-  --color-status-ongoing-soft: var(--status-ongoing-soft);
-  --color-status-ongoing-ink: var(--status-ongoing-ink);
+  --color-status-onboarded: var(--status-onboarded);
+  --color-status-onboarded-soft: var(--status-onboarded-soft);
+  --color-status-onboarded-ink: var(--status-onboarded-ink);
   --color-status-setup: var(--status-setup);
   --color-status-setup-soft: var(--status-setup-soft);
   --color-status-setup-ink: var(--status-setup-ink);
@@ -106,8 +106,8 @@
   --sidebar-border: #e2e5ee;
 
   /* Status: bright dot, soft background, dark ink (readable on the soft background) */
-  /* The six statuses never look alike: Account Creation grey (the start, like "to do"), Demo purple,
-     Ongoing blue, Setup amber, Implementation green, Support brown. Every pair is clearly apart (CIEDE2000
+  /* The five statuses never look alike: Account Creation grey (the start, like "to do"), Demo purple,
+     Setup amber, Implementation green, Support brown. (Onboarded, of a demo, is blue.) Every pair is clearly apart (CIEDE2000
      ΔE ≥ 13), and Support's brown is far from the red of Delete buttons and errors too. */
   --status-account: #64748b;
   --status-account-soft: #f1f5f9;
@@ -115,9 +115,9 @@
   --status-demo: #9333ea;
   --status-demo-soft: #f5edfe;
   --status-demo-ink: #7e22ce;
-  --status-ongoing: #2f6fed;
-  --status-ongoing-soft: #eaf1fe;
-  --status-ongoing-ink: #1d4fc4;
+  --status-onboarded: #2f6fed;
+  --status-onboarded-soft: #eaf1fe;
+  --status-onboarded-ink: #1d4fc4;
   --status-setup: #f0a020;
   --status-setup-soft: #fef4e1;
   --status-setup-ink: #995a06;

@@ -9,10 +9,13 @@ import { formatDate, formatTimeRange } from "@/lib/format";
 const ACTIONS = { "Form submitted": "Form submitted", "Form updated": "Form edited" };
 
 // What the update was: "Form submitted", "Form edited" or "Updated".
-export const updateAction = (update) => ({ done: "Marked done", undone: "Taken back", lost: "Marked lost", reopened: "Opened again" })[update.action] ?? ACTIONS[update.note] ?? "Updated";
+export const updateAction = (update) => ({ done: "Marked done", undone: "Taken back", lost: "Marked lost", reopened: "Opened again", rescheduled: "Rescheduled" })[update.action] ?? ACTIONS[update.note] ?? "Updated";
 
 // What a line of a demo's history says happened.
-export const demoLine = (update) => ({ done: "Demo done", undone: "Not done after all", lost: "Lost", reopened: "Open again" })[update.action] ?? (update.note === "Form submitted" ? "Demo planned" : "Demo updated");
+export const demoLine = (update) => ({ done: "Demo done", undone: "Not done after all", lost: "Lost", reopened: "Open again", rescheduled: "Missed, new date" })[update.action] ?? (update.note === "Form submitted" ? "Demo planned" : "Demo updated");
+
+// How many times a demo was missed and got a new date.
+export const timesRescheduled = (demo) => (demo.history ?? []).filter((line) => line.action === "rescheduled").length;
 
 // The note a person typed with the update, or "".
 export const typedNote = (update) => (ACTIONS[update.note] ? "" : (update.note ?? ""));

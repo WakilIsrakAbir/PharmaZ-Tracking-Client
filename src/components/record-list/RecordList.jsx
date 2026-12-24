@@ -14,7 +14,8 @@ import { addDays } from "date-fns";
 import { ChevronRight, FilterX, Pill, Plus, Search, Stethoscope, TriangleAlert, X } from "lucide-react";
 
 import { useUser } from "@/components/app-shell/useUser";
-import { DemoDayBadge, DemoMode } from "@/components/record-details/DemoBadges";
+import { DemoDayBadge, DemoMode, DemoRescheduled } from "@/components/record-details/DemoBadges";
+import { DemoRescheduleButton } from "@/components/record-details/DemoRescheduleButton";
 import { DemoLostButton } from "@/components/record-details/DemoLostButton";
 import { DemoDoneButton } from "@/components/record-details/DemoDoneButton";
 import { Avatar, EmptyState, PageHeader, Pagination, Select, StatusBadge, TypeIcon } from "@/components/shared/common";
@@ -357,7 +358,7 @@ function RecordRow({ record, path, showSubmitter, words }) {
   const people = peopleLine(record, { showSubmitter, showAssigned: false }); // the assigned have their own column
   const place = record.type === "doctor" ? record.chamberName || record.address || "—" : [record.area, record.district].filter(Boolean).join(", ") || record.address || "—";
   return (
-    // In the demo list, the next step (Mark done, then Onboard or Lost) is beside the link (under it on phones), 8rem
+    // In the demo list, the next step (Mark done or Reschedule, then Onboard or Lost) is beside the link (under it on phones), 8rem
     // wide with its margin: the column titles leave the same room on the right.
     <li className={cn(demo && "md:flex md:items-center")}>
       <Link
@@ -397,7 +398,12 @@ function RecordRow({ record, path, showSubmitter, words }) {
             <span className="font-medium">{relativeDay(record.visitDate, new Date())}</span>
             <span className="text-muted-foreground tabular-nums"> · {formatTimeRange(record.visitDate, record.visitEndDate)}</span>
           </p>
-          {demo && <DemoMode mode={record.mode} />}
+          {demo && (
+            <p className="flex flex-wrap gap-x-2">
+              <DemoMode mode={record.mode} />
+              <DemoRescheduled demo={record} />
+            </p>
+          )}
         </div>
         <div className="col-start-2 row-start-1 md:col-start-auto md:row-start-auto">
           {demo ? <DemoDayBadge demo={record} /> : <StatusBadge status={record.status} steps={countSteps(record.implementationSteps)} />}
@@ -413,11 +419,18 @@ function RecordRow({ record, path, showSubmitter, words }) {
   );
 }
 
-// What can be done next with a demo: mark it done; once done, Onboard or Lost; a lost one can be opened again.
+// What can be done next with a demo: mark it done, or reschedule a missed one; once done, Onboard or Lost; a lost one can be opened again.
 function DemoNextStep({ record }) {
   if (record.pharmacy) return null;
   if (record.lostAt) return <DemoLostButton record={record} className="w-full md:w-auto" />;
-  if (!record.demoDoneAt) return <DemoDoneButton record={record} className="w-full md:w-auto" />;
+  if (!record.demoDoneAt) {
+    return (
+      <div className="flex w-full gap-2 md:w-28 md:flex-col md:gap-1 md:py-1.5">
+        <DemoDoneButton record={record} className="flex-1 md:flex-none" />
+        <DemoRescheduleButton record={record} className="flex-1 md:flex-none" />
+      </div>
+    );
+  }
   return (
     <div className="flex w-full gap-2 md:w-24 md:flex-col md:gap-1 md:py-1.5">
       <Button size="sm" className="flex-1 md:flex-none" asChild>

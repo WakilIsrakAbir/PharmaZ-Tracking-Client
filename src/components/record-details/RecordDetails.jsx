@@ -22,7 +22,8 @@ import { toast } from "sonner";
 
 import { useUser } from "@/components/app-shell/useUser";
 import { AssignDialog } from "@/components/record-details/AssignDialog";
-import { DemoDayBadge, DemoMode } from "@/components/record-details/DemoBadges";
+import { DemoDayBadge, DemoMode, DemoRescheduled } from "@/components/record-details/DemoBadges";
+import { DemoRescheduleButton } from "@/components/record-details/DemoRescheduleButton";
 import { DemoLostButton } from "@/components/record-details/DemoLostButton";
 import { DemoDoneButton } from "@/components/record-details/DemoDoneButton";
 import { Card, StatusCard } from "@/components/record-details/StatusCard";
@@ -213,8 +214,12 @@ function DetailsCard({ record, visitDay }) {
               ) : (
                 <span className="font-normal text-muted-foreground">Not shown yet</span>
               )}
-              <DemoDoneButton record={record} />
+              <span className="flex flex-wrap gap-2">
+                <DemoDoneButton record={record} />
+                <DemoRescheduleButton record={record} />
+              </span>
             </div>
+            <DemoRescheduled demo={record} />
             {record.lostAt && !record.pharmacy && (
               <p>
                 Lost {formatDate(record.lostAt, "d MMM yyyy")}

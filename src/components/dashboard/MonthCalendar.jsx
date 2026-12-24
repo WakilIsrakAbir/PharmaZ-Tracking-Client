@@ -244,7 +244,7 @@ function VisitChip({ visit, isPicked, onClick, className }) {
 }
 
 // "11:00 AM – 12:30 PM · Dr. Tanvir Ahmed · Square Hospital Chambers", and for an earlier stage where
-// the onboarding stands now: "… · Updated later: now Ongoing on 10 Nov".
+// the onboarding stands now: "… · Updated later: now Setup on 10 Nov".
 function chipTitle(visit, name) {
   const going = (visit.assignedTo ?? []).map((person) => person.name).join(", ");
   const demo = visit.type === "demo" && [DEMO_MODES.find((option) => option.value === visit.mode)?.label, "demo", visit.lost ? "(lost)" : visit.done && "(done)"].filter(Boolean).join(" ");

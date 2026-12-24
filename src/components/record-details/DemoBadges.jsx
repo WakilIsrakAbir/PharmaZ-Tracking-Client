@@ -1,6 +1,7 @@
 import { differenceInCalendarDays, parseISO } from "date-fns";
-import { MapPin, Video } from "lucide-react";
+import { CalendarClock, MapPin, Video } from "lucide-react";
 
+import { timesRescheduled } from "@/components/record-details/updates";
 import { DEMO_MODES, DEMO_WHEN } from "@/lib/constants";
 import { dayKey, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,18 @@ export function DemoDayBadge({ demo: { visitDate, demoDoneAt, lostAt, pharmacy }
       <span className={cn("size-1.5 shrink-0 rounded-full", dot)} aria-hidden="true" />
       {label}
       {detail[when] && <span className="font-medium tabular-nums">· {detail[when]}</span>}
+    </span>
+  );
+}
+
+// "Rescheduled 2×": how often this demo was missed and got a new date; nothing when it never was.
+export function DemoRescheduled({ demo }) {
+  const times = timesRescheduled(demo);
+  if (times === 0) return null;
+  return (
+    <span className="inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap text-status-setup-ink">
+      <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
+      Rescheduled {times}×
     </span>
   );
 }
